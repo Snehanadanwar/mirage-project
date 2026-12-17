@@ -1,0 +1,16 @@
+# Lightweight install for weak laptops (CPU only, runs the UI and the light models).
+# Install PyTorch CPU build FIRST (setup_windows.bat does this for you):
+#   pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+numpy>=1.22
+scipy>=1.10
+scikit-learn>=1.3
+pandas>=1.5
+pillow>=9.0
+soundfile>=0.12
+matplotlib>=3.6
+joblib>=1.3
+tqdm>=4.65
+opencv-python-headless>=4.8,<5
+gradio>=4.0
+pytest>=7.0
+huggingface_hub>=0.20   # only needed to download HC3 for (re)training text

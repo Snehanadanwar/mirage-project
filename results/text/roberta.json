@@ -1,0 +1,89 @@
+{
+  "modality": "text",
+  "model": "roberta",
+  "temperature": 1.9492759582080779,
+  "conformal": {
+    "alpha": 0.05,
+    "q_authentic": 0.015321934578433082,
+    "q_synthetic": 0.006538594060784164
+  },
+  "test": {
+    "n": 4000.0,
+    "acc": 0.9885,
+    "f1": 0.9886251236399605,
+    "ece": 0.008086032536142453,
+    "coverage": 0.99775,
+    "selective_acc": 0.990228013029316,
+    "cp_coverage": 0.952,
+    "cp_coverage_authentic": 0.9505,
+    "cp_coverage_synthetic": 0.9535,
+    "cp_singleton_rate": 0.952,
+    "cp_false_accusation": 0.0,
+    "cp_missed_synthetic": 0.0,
+    "auc": 0.99996225,
+    "eer": 0.0024999999999999736
+  },
+  "test_uncalibrated": {
+    "n": 4000.0,
+    "acc": 0.9885,
+    "f1": 0.9886251236399605,
+    "ece": 0.010456031329674022,
+    "coverage": 0.99875,
+    "selective_acc": 0.9892365456821026,
+    "auc": 0.99996225,
+    "eer": 0.0024999999999999736
+  },
+  "robustness": {
+    "typo_5pct": {
+      "n": 4000.0,
+      "acc": 0.99025,
+      "f1": 0.9901936132763389,
+      "ece": 0.0063971559869165796,
+      "coverage": 0.9985,
+      "selective_acc": 0.9907361041562344,
+      "cp_coverage": 0.709,
+      "cp_coverage_authentic": 0.9845,
+      "cp_coverage_synthetic": 0.4335,
+      "cp_singleton_rate": 0.71125,
+      "cp_false_accusation": 0.0,
+      "cp_missed_synthetic": 0.0045,
+      "auc": 0.99944325,
+      "eer": 0.007250000000000003
+    },
+    "typo_10pct": {
+      "n": 4000.0,
+      "acc": 0.949,
+      "f1": 0.9463440294581799,
+      "ece": 0.03093573065068235,
+      "coverage": 0.9885,
+      "selective_acc": 0.9532119372787051,
+      "cp_coverage": 0.53675,
+      "cp_coverage_authentic": 0.993,
+      "cp_coverage_synthetic": 0.0805,
+      "cp_singleton_rate": 0.559,
+      "cp_false_accusation": 0.0,
+      "cp_missed_synthetic": 0.0445,
+      "auc": 0.9967096249999999,
+      "eer": 0.02300000000000001
+    },
+    "typo_20pct": {
+      "n": 4000.0,
+      "acc": 0.73375,
+      "f1": 0.6373850868232891,
+      "ece": 0.22901540105310556,
+      "coverage": 0.97525,
+      "selective_acc": 0.7405793386311202,
+      "cp_coverage": 0.5,
+      "cp_coverage_authentic": 0.999,
+      "cp_coverage_synthetic": 0.001,
+      "cp_singleton_rate": 0.6755,
+      "cp_false_accusation": 0.0,
+      "cp_missed_synthetic": 0.351,
+      "auc": 0.974917,
+      "eer": 0.08875000000000001
+    }
+  },
+  "info": {
+    "backbone": "roberta-base"
+  }
+}

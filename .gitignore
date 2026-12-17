@@ -1,0 +1,14 @@
+checkpoints/*
+!checkpoints/text_tfidf.joblib
+!checkpoints/image_cnn.pt
+!checkpoints/audio_melcnn.pt
+data/
+__pycache__/
+*.pyc
+data_cache/
+.venv/
+mirage-lite.zip
+*.log
+results/logs/
+.DS_Store
+*.zip
