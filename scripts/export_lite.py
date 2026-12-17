@@ -11,9 +11,10 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INCLUDE_DIRS = ["mirage", "scripts", "tests", "docs", "paper", "results"]
-INCLUDE_FILES = ["app.py", "README.md", "report.html", "requirements.txt", "requirements-lite.txt", "setup_windows.bat",
+INCLUDE_FILES = ["app.py", "README.md", "report.html", "requirements.txt", "requirements-lite.txt", "setup_windows.bat", "start_app_low_ram.bat",
                  "start_app.bat", "run_tests.bat", "start_app.sh", ".gitignore"]
-LIGHT_CKPTS = ["text_tfidf.joblib", "image_cnn.pt", "image_resnet18.pt", "audio_melcnn.pt",
+LIGHT_CKPTS = ["text_tfidf.joblib", "image_cnn.pt", "image_resnet18_genimage_all.pt", "audio_w2v.joblib",
+               "audio_melcnn.pt",
                "video_frame.pt", "video_temporal.pt"]
 SKIP_PARTS = ("__pycache__", ".aux", ".log", ".xdv")
 

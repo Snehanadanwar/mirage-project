@@ -153,6 +153,7 @@ def genimage_table():
     """Image branch trained on SD1.5 (GenImage), tested on every generator."""
     cols = [("fft_genimage_SD15", "Fourier+LR"), ("resnet18_genimage_SD15", "ResNet-18")]
     data = {t: load("image", t) for t, _ in cols}
+    allgen = (load("image", "resnet18_genimage_all") or {}).get("per_generator", {})
     rows = []
     for g in GENS:
         cells = []
@@ -160,18 +161,22 @@ def genimage_table():
             r = data[t] or {}
             m = r.get("test", {}) if g == "SD15" else r.get("extra_splits", {}).get(g, {})
             cells += [f(m.get("auc")), f(m.get("cp_coverage"))]
+        m = allgen.get(g, {})
+        cells += [f(m.get("auc")), f(m.get("cp_coverage"))]
         name = g + (" (train)" if g == "SD15" else "")
         rows.append(f"{name} & " + " & ".join(cells) + r" \\")
     write("tab_genimage.tex", r"""\begin{table}[t]
 \centering
-\caption{Image branch on GenImage: trained on real ImageNet photos vs.\ Stable Diffusion 1.4 only, tested on each generator (AUC and conformal coverage, \%).}
+\caption{Image branch on GenImage (AUC and conformal coverage, \%). Left: trained on real ImageNet photos vs.\ Stable Diffusion 1.5 only, so every other generator is unseen. Right: the deployed model, a ResNet-18 trained on all seven generators (224\,px, degradation augmentation) and tested on held-out images of each.}
 \label{tab:genimage}
 \resizebox{\columnwidth}{!}{%
-\begin{tabular}{lcccc}
+\begin{tabular}{lcccccc}
 \toprule
- & \multicolumn{2}{c}{Fourier+LR} & \multicolumn{2}{c}{ResNet-18} \\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}
-Generator & AUC & Cov. & AUC & Cov. \\
+ & \multicolumn{4}{c}{Trained on SD1.5 only} & \multicolumn{2}{c}{Trained on all 7} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-7}
+ & \multicolumn{2}{c}{Fourier+LR} & \multicolumn{2}{c}{ResNet-18} & \multicolumn{2}{c}{ResNet-18} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Generator & AUC & Cov. & AUC & Cov. & AUC & Cov. \\
 \midrule
 """ + "\n".join(rows) + "\n\\bottomrule\n\\end{tabular}}\n\\end{table}\n")
 

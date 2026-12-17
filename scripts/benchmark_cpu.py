@@ -19,7 +19,8 @@ sys.path.insert(0, ROOT)
 
 CANDIDATES = [("text", "tfidf", "TF-IDF + LR"), ("text", "roberta", "RoBERTa-base"),
               ("image", "cnn", "Small CNN"), ("image", "resnet18", "ResNet-18"),
-              ("audio", "melcnn", "Mel-CNN"),
+              ("image", "resnet18_genimage_all", "ResNet-18 (GenImage, 224 px)"),
+              ("audio", "melcnn", "Mel-CNN"), ("audio", "w2v", "wav2vec 2.0 + LR"),
               ("video", "frame", "ResNet-18 frame avg."), ("video", "temporal", "ResNet-18 + BiGRU")]
 
 
@@ -34,6 +35,10 @@ def ckpt_size_mb(mod, tag):
             total += sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(p) for f in fs)
         else:
             total += os.path.getsize(p)
+    if tag == "w2v" and paths:  # + the frozen wav2vec 2.0 weights in the Hugging Face cache
+        hub = os.path.expanduser("~/.cache/huggingface/hub/models--facebook--wav2vec2-base/blobs")
+        sizes = sorted(os.path.getsize(os.path.join(hub, f)) for f in os.listdir(hub)) if os.path.isdir(hub) else []
+        total += sizes[-1] if sizes else 0  # the weights file (the cache may hold both .bin and .safetensors)
     return total / 1e6 if paths else None
 
 
@@ -42,7 +47,8 @@ def sample_inputs():
 
     text = ("Overall, it is important to note that several factors contribute to this outcome. "
             "Additionally, the broader context plays a significant role in shaping the result. ") * 3
-    imgs = glob.glob(os.path.join(ROOT, "data", "cifake", "test", "FAKE", "*.png"))[:1]
+    imgs = sorted(glob.glob(os.path.join(ROOT, "data", "genimage", "val", "Midjourney", "*")))[:1] or \
+        glob.glob(os.path.join(ROOT, "data", "cifake", "test", "FAKE", "*.png"))[:1]  # a full-size image
     auds = glob.glob(os.path.join(ROOT, "data", "LA", "ASVspoof2019_LA_eval", "flac", "*.flac"))[:1]
     vids = glob.glob(os.path.join(ROOT, "data", "video", "**", "*.mp4"), recursive=True)[:1]
     return {"text": text, "image": Image.open(imgs[0]) if imgs else None,

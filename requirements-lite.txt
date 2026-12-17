@@ -13,4 +13,5 @@ tqdm>=4.65
 opencv-python-headless>=4.8,<5
 gradio>=4.0
 pytest>=7.0
-huggingface_hub>=0.20   # only needed to download HC3 for (re)training text
+huggingface_hub>=0.20
+transformers>=4.36      # wav2vec 2.0 speech detector (one-time ~360 MB model download on first use)

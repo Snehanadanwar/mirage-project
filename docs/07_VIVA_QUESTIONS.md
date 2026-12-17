@@ -214,3 +214,31 @@ confidence intervals.
 61. What is dropout? Randomly zeroing activations during training to reduce overfitting.
 62. What does "bidirectional" mean in BiGRU? Two GRUs, one forward and one backward in time,
 outputs concatenated.
+
+## Real-world testing (likely questions after a live demo)
+
+**63. "I typed one sentence and it said Not sure. Why?"**
+Text detectors need evidence. We measured it: on answers cut to 10–20 words, accuracy is only 53–68%, close to
+a coin flip. Above 40 words it rises to 83–91%, and 98% on full answers. So below 40 words the app refuses to judge
+instead of guessing. That is an honest answer, not a bug.
+
+**64. Your first image model missed most Midjourney images. What did you change?**
+Testing the app on everyday inputs showed that a model trained on CIFAKE (32×32 images) or on one generator only
+(SD1.5) does not transfer: it flagged 28% of Midjourney images (light CNN) or 65 AUC (SD1.5-only ResNet-18).
+Training the same ResNet-18 on all 7 GenImage generators at 224 px raised AUC to 94–99% on every generator, at
+the same size (45 MB) and ~11 ms per image on 2 CPU threads. Lesson: *diversity of training generators* matters more
+than model size.
+
+**65. Will it detect images from the newest generators?**
+Not guaranteed. It knows 7 generators. Brand-new ones can fool it, which is exactly the generalisation gap our
+report card measures. The fix is periodic retraining with new generators. The conformal "Not sure" answer limits
+the damage when inputs look unfamiliar.
+
+**66. Why wav2vec 2.0 in the app instead of the Mel-CNN?**
+On ASVspoof's unseen attacks, wav2vec+LR has 2.8% EER vs 10.5% for Mel-CNN, and much better calibration (ECE
+0.6% vs 25%). Through the app it wrongly accepts 2% of AI voices vs 7%. The cost is a one-time 380 MB download and
+~500 MB of RAM, so laptops with ≤ 4 GB RAM use `start_app_low_ram.bat` (Mel-CNN).
+
+**67. A 13-second recording: does the model hear all of it?**
+Yes. The clip is split into up to 8 evenly spaced 4-second windows, each is scored, and the scores are averaged.
+Before this change only the first 4 seconds were used.

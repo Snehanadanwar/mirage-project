@@ -18,7 +18,7 @@ mirage-project/
 │   └── make_tables.py            results/*.json → paper/tables/*.tex
 │   ├── benchmark_cpu.py          CPU size/latency/RAM benchmark + test-summary table for the paper
 │   └── export_lite.py            builds mirage-lite.zip for a weak laptop
-├── tests/                        35 automated tests (pytest): metrics, each branch, system, UI
+├── tests/                        38 automated tests (pytest): metrics, each branch, system, UI
 ├── setup_windows.bat / start_app.bat / run_tests.bat   one-click Windows scripts
 ├── requirements-lite.txt         CPU-only light install
 ├── results/                      metrics JSON per run (+ preds/ and logs/)

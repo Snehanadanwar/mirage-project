@@ -10,7 +10,8 @@ import shutil
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "hf_space")
-LIGHT_CKPTS = ["text_tfidf.joblib", "image_cnn.pt", "audio_melcnn.pt"]
+LIGHT_CKPTS = ["text_tfidf.joblib", "image_resnet18_genimage_all.pt", "image_cnn.pt", "audio_w2v.joblib",
+               "audio_melcnn.pt"]
 
 README = """---
 title: MIRAGE
@@ -30,7 +31,8 @@ Live demo of MIRAGE (Multi-modal Identification of Realistic AI-Generated Eviden
 an image or speech clip to get P(synthetic) and a three-way verdict (likely synthetic / likely authentic /
 uncertain) backed by a 95% conformal guarantee. The **Results dashboard** tab shows the full evaluation.
 
-This demo runs the lightweight models on a free CPU (TF-IDF text, small CNN image, Mel-CNN speech).
+This demo runs on a free CPU: TF-IDF text model, ResNet-18 image model trained on 7 image generators, and a
+wav2vec 2.0 speech model.
 Uploaded files are used only for the prediction. Temporary copies are deleted automatically within about 2 hours.
 It is a research prototype. Do not use its output as proof that content is or is not AI-generated.
 """
@@ -61,6 +63,7 @@ soundfile>=0.12
 matplotlib>=3.6
 joblib>=1.3
 opencv-python-headless>=4.8,<5
+transformers>=4.36   # wav2vec 2.0 speech model (weights, ~360 MB, are downloaded on first start)
 """
 
 

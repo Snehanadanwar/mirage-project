@@ -101,6 +101,16 @@ Robustness to typos: AUC 99.94 / 99.67 / 97.49 at 5 / 10 / 20% character noise, 
 GLIDE 67.7, Midjourney 65.2, VQDM 65.1, BigGAN 63.0, **ADM 44.4** (worse than chance). Conformal coverage ranges from 59% to 98%.
 **Meaning:** the detector learns "SD-family fingerprints", not "AI-ness".
 
+**Fix used in the app: train on all 7 generators** (ResNet-18, 224 px, degradation augmentation; held-out GenImage images):
+
+| | SD1.5 | ADM | BigGAN | GLIDE | Midjourney | VQDM | Wukong |
+|---|---|---|---|---|---|---|---|
+| AUC, trained on SD1.5 only | 96.7 | 44.4 | 63.0 | 67.7 | 65.2 | 65.1 | 96.4 |
+| **AUC, trained on all 7** | **97.6** | **99.2** | **99.0** | **98.5** | **94.9** | **94.4** | **97.6** |
+
+Seeing more generators is what makes an image detector generalise. It still only knows these 7: brand-new
+generators (e.g. the latest DALL-E / Gemini / Flux models) may still fool it.
+
 ---
 
 ## 5. Audio (ASVspoof 2019 LA)
@@ -111,29 +121,46 @@ Pooled EER: LFCC 15.20, **wav2vec 2.82**, Mel-CNN 10.47, Mel-CNN + silence trim 
   Mel-CNN "detects" is silence length, a known dataset artefact. Good viva point: *we controlled for it and measured it.*
 - Hardest attacks: A17 (EER 32–37% for LFCC/Mel-CNN), A12, A13, A10. wav2vec stays ≤ 5.3% EER on every attack.
 - Noise is the weak spot: Mel-CNN AUC 95.6 → 73.1 (20 dB) → **33.1 (10 dB)**. Resampling to 8 kHz barely matters (94.4).
-- Mel-CNN calibration is poor (ECE 25%, coverage 49.7%). In the live UI demo, spoofed and real clips both come out as
-  **"uncertain"**. That is the conformal layer working as intended: it refuses to decide when the model is unreliable. Use
-  wav2vec (full mode) for confident audio verdicts.
+- Mel-CNN calibration is poor (ECE 25%, coverage 49.7%), so the app now uses **wav2vec 2.0 + LR** (Mel-CNN only on
+  laptops with ≤ 4 GB RAM). Through the app (60 real + 60 AI clips from unseen attacks):
+
+| App speech model | Real voices: correct / not sure / wrong | AI voices: correct / not sure / wrong |
+|---|---|---|
+| Mel-CNN (old) | 97% / 3% / 0% | 57% / 37% / **7%** |
+| **wav2vec 2.0 + LR (new)** | 97% / 2% / 2% | **65%** / 33% / **2%** |
+
+  The many "not sure" answers on AI voices are the conformal layer doing its job: these attacks were never seen in
+  training, so it abstains instead of guessing. The app also scores the **whole recording** (up to 8 windows of 4 s)
+  instead of only the first 4 seconds.
 
 ---
 
 ## 6. System testing and CPU cost
 
-- **Automated tests:** 35 / 35 pass (`pytest`, about 60 s). They cover metrics, conformal maths, every branch (train → save
+- **Automated tests:** 38 / 38 pass (`pytest`, about 60 s). They cover metrics, conformal maths, every branch (train → save
   → load → predict on synthetic data), the `Mirage` system and the UI functions. Report: `results/tests/junit.xml`.
-- **Live UI test (lite mode):** ChatGPT text → 1.000 *likely synthetic*; human text → 0.000 *likely authentic*;
-  CIFAKE fake → 0.997 *synthetic*; real → 0.000 *authentic*; audio → *uncertain* (see §5).
+- **First real-user test (Dec 2026) and what it changed.** Testing the app with everyday inputs showed three problems:
+  1. **Short text** (one 9-word sentence) was judged although text detectors are near-random there. Measured on HC3
+     test answers cut short: TF-IDF 60.5% / 68.3% / 83.0% / 98.7% accuracy at 10 / 20 / 40 / all words
+     (RoBERTa 52.8 / 59.3 / 91.0 / 98.3). **Fix:** fewer than 40 words is answered "Not sure, too short".
+  2. **Images** from generators outside CIFAKE were mostly missed: the light CNN flagged only 28% of Midjourney
+     images. The CIFAKE ResNet-18 flagged 100% of real photos. **Fix:** ResNet-18 trained on all 7 GenImage generators (§4).
+  3. **Speech** used the weakest model and only the first 4 seconds. **Fix:** wav2vec 2.0 over the whole clip (§5).
 - **CPU benchmark (2 threads, no GPU):**
 
 | Model | Size | Latency / sample | Extra RAM |
 |---|---|---|---|
 | TF-IDF + LR | 4.8 MB | 0.3 ms | 81 MB |
 | RoBERTa | 502 MB | 28.1 ms | 525 MB |
-| Small CNN | 1.2 MB | 0.6 ms | small |
-| ResNet-18 | 44.8 MB | 5.1 ms | small |
-| Mel-CNN | 1.3 MB | 5.8 ms | small |
+| Small CNN | 1.2 MB | 1.2 ms | small |
+| ResNet-18 (CIFAKE, 128 px) | 44.8 MB | 6.5 ms | 65 MB |
+| **ResNet-18 (GenImage, 224 px), used in the app** | 44.8 MB | 10.8 ms | ~65 MB |
+| Mel-CNN | 1.3 MB | 5.3 ms | small |
+| **wav2vec 2.0 + LR, used in the app** | 380 MB | 84 ms per 4 s window | 494 MB |
 
-The lite-mode models total about **7 MB**, so a weak laptop runs them easily (`MIRAGE_LITE=1`, see `09_WINDOWS_LAPTOP.md`).
+Lite mode (`start_app.bat`) needs about **430 MB** of model files and under **1 GB of RAM** in total, and answers in
+well under a second per item on 2 CPU threads. On a 4 GB laptop, `start_app_low_ram.bat` swaps wav2vec for the 1 MB
+Mel-CNN (see `09_WINDOWS_LAPTOP.md`).
 
 ---
 

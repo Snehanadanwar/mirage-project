@@ -20,7 +20,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from mirage.common import RESULTS_DIR  # noqa: E402
-from mirage.system import Mirage  # noqa: E402
+from mirage.system import MIN_TEXT_WORDS, Mirage  # noqa: E402
 
 M = Mirage()
 MODALITIES = ["text", "image", "audio", "video"]
@@ -29,32 +29,56 @@ NICE = {"tfidf": "TF-IDF + LR", "gltr": "GPT-2 stats + LR", "roberta": "RoBERTa"
         "resnet18_aug": "ResNet-18 + deg. aug.", "lfcc": "LFCC + LR", "w2v": "wav2vec 2.0 + LR",
         "melcnn": "Mel-CNN", "melcnn_trim": "Mel-CNN + silence trim", "frame": "ResNet-18 frame avg.",
         "temporal": "ResNet-18 + BiGRU", "fft_genimage_SD15": "Fourier + LR (GenImage, SD1.5)",
-        "resnet18_genimage_SD15": "ResNet-18 (GenImage, SD1.5)"}
+        "resnet18_genimage_SD15": "ResNet-18 (GenImage, SD1.5)",
+        "resnet18_genimage_all": "ResNet-18 (GenImage, 7 generators)"}
 MAIN = {"text": "roberta", "image": "resnet18", "audio": "melcnn", "video": "temporal"}
 AUDIT = dict(MAIN, image="resnet18_genimage_SD15", audio="w2v")  # image audit uses the GenImage (unseen-generator) model
 
 
 # ----------------------------------------------------------------------------- detect tab
+ICON = {"text": "📝", "image": "🖼️", "audio": "🎙️", "video": "🎬"}
+LABEL = {"likely synthetic": ("AI-generated", "syn"), "likely authentic": ("Human / real", "auth"),
+         "uncertain": ("Not sure", "unc")}
+EXPLAIN = {"syn": "The detector is confident this is AI-generated: genuine content is wrongly flagged at most "
+                  "about 5% of the time on data like its training set.",
+           "auth": "The detector is confident this is genuine.",
+           "unc": "The score is in the grey zone: the detector cannot decide while keeping its 5% error "
+                  "guarantee, so a human should check this item."}
+
+
+def _card(title, model, p, verdict, note=None, big=False):
+    label, cls = LABEL.get(verdict, ("Not sure", "unc"))
+    pct = 100 * p
+    return (f'<div class="mcard {cls}{" big" if big else ""}">'
+            f'<div class="mrow"><span class="mtitle">{title}</span><span class="pill {cls}">{label}</span></div>'
+            f'<div class="bar"><div class="fill {cls}" style="width:{max(pct, 1.5):.1f}%"></div></div>'
+            f'<div class="mmeta">AI probability <b>{pct:.1f}%</b>{" · " + model if model else ""}</div>'
+            f'<div class="mexp">{note or EXPLAIN[cls]}</div></div>')
+
+
 def detect(text, image, audio, video):
+    """Returns (HTML result cards, {modality: P(synthetic)})."""
     rep = M.analyze(text=text, image=image, audio=audio, video=video)
     if not rep:
-        return "Give at least one input (and make sure that modality has a trained model).", None
-    lines = ["| Modality | P(synthetic) | Verdict | Decision rule |", "|---|---|---|---|"]
-    probs = {}
-    for m in MODALITIES:
-        if m in rep:
-            r = rep[m]
-            icon = {"likely synthetic": "🔴", "likely authentic": "🟢"}.get(r["verdict"], "🟡")
-            lines.append(f"| **{m}** | {r['p_synthetic']:.3f} | {icon} {r['verdict']} | {r['guarantee']} |")
-            probs[f"{m}: synthetic"] = r["p_synthetic"]
-    if len(rep) > 2:
+        return ('<div class="empty">Add some text, an image, a speech clip or a video, then press '
+                '<b>Analyze</b>.</div>'), {}
+    cards, probs = [], {}
+    items = [m for m in MODALITIES if m in rep]
+    if len(items) > 1:
         a = rep["aggregate"]
-        icon = {"likely synthetic": "🔴", "likely authentic": "🟢"}.get(a["verdict"], "🟡")
-        lines.append(f"| **combined** | {a['p_any_synthetic']:.3f} | {icon} {a['verdict']} | noisy-OR P; verdict from items |")
-    if any(r.get("verdict") == "uncertain" for r in rep.values()):
-        lines.append("\n🟡 *uncertain* means the detector cannot decide while keeping its error guarantee; "
-                     "a human should check this item.")
-    return "\n".join(lines), probs
+        cards.append(_card("Overall", f"{len(items)} items combined", a["p_any_synthetic"], a["verdict"],
+                           "Overall verdict: AI-generated if any item is confidently AI-generated, human/real only "
+                           "if every item is confidently genuine.", big=True))
+    for m in items:
+        r = rep[m]
+        cards.append(_card(f"{ICON[m]} {m.capitalize()}", NICE.get(M.tags[m], M.tags[m]), r["p_synthetic"],
+                           r["verdict"], r.get("note")))
+        probs[m] = r["p_synthetic"]
+    return "".join(cards), probs
+
+
+def detect_ui(text, image, audio, video):
+    return detect(text, image, audio, video)[0]
 
 
 # ----------------------------------------------------------------------------- dashboard helpers
@@ -244,42 +268,105 @@ ABOUT = """
 One framework that checks **text, images, speech and video** for AI generation.
 
 **How it works**
-1. Each modality has its own detector (a plug-in) that outputs one number, the *logit*: higher means more likely synthetic.
+1. Each modality has its own detector (a plug-in) that outputs one number, the *logit*: higher means more likely AI-generated.
 2. **Temperature scaling** turns the logit into a calibrated probability.
 3. **Conformal prediction** chooses decision thresholds on held-out data so that at most 5% of genuine
-   content is flagged as synthetic (when test data resembles the training data). If the detector cannot decide
-   within that guarantee, it answers **uncertain**.
+   content is flagged as AI-generated (when the input resembles the training data). If the detector cannot decide
+   within that guarantee, it answers **Not sure** instead of guessing.
 4. The **Results dashboard** shows how well each detector does on its benchmark and *where the guarantee breaks*:
-   on new text domains, unseen voice-cloning attacks, new face-manipulation methods and compressed or noisy files.
+   new text domains, unseen image generators, unseen voice-cloning attacks, and compressed or noisy files.
 
-| Modality | Dataset | Baselines | Main model |
+| Modality | Training data | Models in the study | Used in this app |
 |---|---|---|---|
-| Text | HC3 (human vs ChatGPT) | TF-IDF, GPT-2 statistics | RoBERTa |
-| Image | CIFAKE (real vs Stable Diffusion) | Fourier spectrum, small CNN | ResNet-18 |
-| Speech | ASVspoof 2019 LA | LFCC, wav2vec 2.0 | Mel-spectrogram CNN |
-| Video | FaceForensics++ | Fourier spectrum, frame average | ResNet-18 + BiGRU |
+| Text | HC3 (human vs ChatGPT answers) | TF-IDF, GPT-2 statistics, RoBERTa | RoBERTa (full) / TF-IDF (lite) |
+| Image | CIFAKE; GenImage (7 generators: SD, Midjourney, ADM, BigGAN, GLIDE, VQDM, Wukong) | Fourier, CNN, ResNet-18, EfficientNet | ResNet-18 trained on all 7 GenImage generators |
+| Speech | ASVspoof 2019 LA (19 TTS / voice-conversion systems) | LFCC, wav2vec 2.0, Mel-CNN | wav2vec 2.0 + LR (Mel-CNN if unavailable) |
+| Video | FaceForensics++ | Fourier, frame average, ResNet-18 + BiGRU | ResNet-18 + BiGRU (once trained) |
+
+**Limits (important):** detectors only know the generators they were trained on. Very new tools (e.g. the latest
+image or voice models) and heavily edited or compressed files can fool them. Treat the output as a signal, not proof.
 """
+
+CSS = """
+.gradio-container {max-width: 1180px !important; margin: auto;}
+#hero {padding: 26px 30px; border-radius: 16px; margin-bottom: 6px; color: #fff;
+       background: linear-gradient(120deg, #312e81 0%, #4f46e5 55%, #7c3aed 100%);}
+#hero h1 {margin: 0; font-size: 30px; letter-spacing: .5px; color: #fff;}
+#hero p {margin: 6px 0 0; opacity: .9; font-size: 15px; color: #fff;}
+#hero .chips {margin-top: 14px;}
+#hero .chip {display: inline-block; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25);
+             padding: 3px 11px; border-radius: 999px; font-size: 12.5px; margin: 0 6px 6px 0; color: #fff !important;}
+.tip {font-size: 13px; opacity: .75; margin: 2px 2px 8px;}
+.empty {padding: 40px 18px; text-align: center; opacity: .7; border: 2px dashed var(--border-color-primary);
+        border-radius: 14px;}
+.mcard {border: 1px solid var(--border-color-primary); border-left: 6px solid #94a3b8; border-radius: 12px;
+        padding: 14px 16px; margin-bottom: 12px; background: var(--block-background-fill);}
+.mcard.big {padding: 18px; border-width: 2px; border-left-width: 8px;}
+.mcard.syn {border-left-color: #dc2626;} .mcard.auth {border-left-color: #16a34a;} .mcard.unc {border-left-color: #d97706;}
+.mrow {display: flex; justify-content: space-between; align-items: center; gap: 10px;}
+.mtitle {font-weight: 700; font-size: 16px;}
+.mcard.big .mtitle {font-size: 19px;}
+.pill {padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 13px; color: #fff; white-space: nowrap;}
+.pill.syn {background: #dc2626;} .pill.auth {background: #16a34a;} .pill.unc {background: #d97706;}
+.bar {height: 10px; border-radius: 99px; background: var(--border-color-primary); margin: 12px 0 8px; overflow: hidden;}
+.fill {height: 100%; border-radius: 99px;}
+.fill.syn {background: #dc2626;} .fill.auth {background: #16a34a;} .fill.unc {background: #d97706;}
+.mmeta {font-size: 13.5px;} .mexp {font-size: 13px; opacity: .75; margin-top: 4px;}
+#analyze {font-size: 16px; font-weight: 700;}
+footer {opacity: .8;}
+"""
+
+THEME = gr.themes.Soft(primary_hue="indigo", secondary_hue="violet", neutral_hue="slate",
+                       font=["system-ui", "Segoe UI", "Helvetica", "Arial", "sans-serif"])
+
+
+def hero_html():
+    chips = "".join(f'<span class="chip">{ICON[m]} {m.capitalize()}: {NICE.get(M.tags[m], M.tags[m])}</span>'
+                    for m in MODALITIES if m in M.tags)
+    chips += '<span class="chip">⚡ lite mode (CPU)</span>' if M.lite else ""
+    return ('<div id="hero"><h1>🔍 MIRAGE</h1><p>Is it real or AI-generated? Check text, images, speech and video '
+            'with calibrated verdicts and a 95% error guarantee.</p>'
+            f'<div class="chips">{chips or "<span class=chip>No detectors loaded yet</span>"}</div></div>')
 
 
 def build():
     avail = M.available()
-    with gr.Blocks(delete_cache=(1800, 3600)) as demo:  # temporary upload copies are deleted after about 1 hour
-        loaded = ", ".join(f"{k} ({NICE.get(M.tags[k], M.tags[k])})" for k, v in avail.items() if v) or "none yet"
-        gr.Markdown("# 🔍 MIRAGE: AI-generated content detection across text, image, audio and video\n"
-                    f"Detectors loaded: **{loaded}**" + ("  ·  *lite mode (CPU)*" if M.lite else ""))
-        with gr.Tab("Detect"):
-            with gr.Row():
-                t_in = gr.Textbox(label="Text", lines=8, placeholder="Paste a paragraph...")
-                i_in = gr.Image(label="Image", type="pil")
-            with gr.Row():
-                a_in = gr.Audio(label="Speech (.wav/.flac)", type="filepath")
-                v_in = gr.Video(label="Video (.mp4)")
-            btn = gr.Button("Analyze", variant="primary")
-            with gr.Row():
-                out_md = gr.Markdown()
-                out_lbl = gr.Label(label="P(synthetic) per modality", num_top_classes=4)
-            btn.click(detect, [t_in, i_in, a_in, v_in], [out_md, out_lbl])
-        with gr.Tab("Results dashboard"):
+    with gr.Blocks(title="MIRAGE: AI-generated content detector",
+                   delete_cache=(1800, 3600)) as demo:  # temporary upload copies are deleted after about 1 hour
+        gr.HTML(hero_html())
+        with gr.Tab("🔎 Detect"):
+            with gr.Row(equal_height=False):
+                with gr.Column(scale=3):
+                    with gr.Tabs():
+                        with gr.Tab("📝 Text"):
+                            gr.HTML(f'<div class="tip">Paste at least {MIN_TEXT_WORDS} words; shorter text '
+                                    'is too little evidence to judge.</div>')
+                            t_in = gr.Textbox(show_label=False, lines=10, placeholder="Paste a paragraph here...")
+                        with gr.Tab("🖼️ Image"):
+                            gr.HTML('<div class="tip">A photo or picture (JPG/PNG). Best on unedited images.</div>')
+                            i_in = gr.Image(show_label=False, type="pil", height=320)
+                        with gr.Tab("🎙️ Speech"):
+                            gr.HTML('<div class="tip">A voice recording (WAV/FLAC/MP3). The whole clip is scanned '
+                                    'in short windows.</div>')
+                            a_in = gr.Audio(show_label=False, type="filepath")
+                        with gr.Tab("🎬 Video"):
+                            gr.HTML('<div class="tip">' + ("A short face video (MP4)." if avail.get("video") else
+                                    "No video model is trained yet, so video uploads are skipped.") + '</div>')
+                            v_in = gr.Video(show_label=False, height=300)
+                    with gr.Row():
+                        clear = gr.Button("Clear", variant="secondary", scale=1)
+                        btn = gr.Button("Analyze", variant="primary", scale=3, elem_id="analyze")
+                with gr.Column(scale=2):
+                    gr.Markdown("### Result")
+                    out = gr.HTML('<div class="empty">Add something to check on the left, then press '
+                                  '<b>Analyze</b>. You can combine several items (e.g. a post\'s text and its '
+                                  'image).</div>')
+            btn.click(detect_ui, [t_in, i_in, a_in, v_in], out)
+            clear.click(lambda: (None, None, None, None, '<div class="empty">Cleared.</div>'), None,
+                        [t_in, i_in, a_in, v_in, out])
+        with gr.Tab("📊 Results dashboard"):
+            gr.Markdown("Every experiment of the study: test-set metrics, ROC curves, calibration, robustness to "
+                        "compression/noise, generalisation to unseen data, and the conformal guarantee.")
             mod = gr.Radio(MODALITIES, value="text", label="Modality")
             table = gr.Dataframe(label="All runs (test set)", wrap=True)
             with gr.Row():
@@ -292,7 +379,7 @@ def build():
             outs = [table, roc, rel, rob, gen, conf]
             mod.change(refresh, mod, outs)
             demo.load(refresh, mod, outs)
-        with gr.Tab("About"):
+        with gr.Tab("ℹ️ About"):
             gr.Markdown(ABOUT)
     return demo
 
@@ -310,4 +397,4 @@ if __name__ == "__main__":
     build().queue(default_concurrency_limit=2).launch(
         server_name=server_host(), server_port=int(os.environ.get("PORT", 7860)),
         inbrowser=os.environ.get("MIRAGE_OPEN_BROWSER") == "1",
-        max_file_size="25mb")  # uploads above 25 MB are rejected (protects the free public demo)
+        max_file_size="25mb", theme=THEME, css=CSS)  # uploads above 25 MB are rejected (protects the free public demo)

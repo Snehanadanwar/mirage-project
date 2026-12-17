@@ -1,6 +1,8 @@
 checkpoints/*
 !checkpoints/text_tfidf.joblib
 !checkpoints/image_cnn.pt
+!checkpoints/image_resnet18_genimage_all.pt
+!checkpoints/audio_w2v.joblib
 !checkpoints/audio_melcnn.pt
 data/
 __pycache__/

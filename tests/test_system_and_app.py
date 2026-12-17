@@ -60,7 +60,7 @@ def test_dashboard_functions(trained):
         table, *figs = app.refresh(mod)
         assert len(table) >= 1 and all(f is not None for f in figs)
     md, probs = app.detect("it is important to note that overall", None, None, None)
-    assert "text" in md and len(probs) == 1
+    assert "text" in md.lower() and len(probs) == 1
 
 
 def test_make_tables_runs(trained, tmp_path):
@@ -73,3 +73,30 @@ def test_make_tables_runs(trained, tmp_path):
                           cwd=root, env=env, capture_output=True, text=True)
     assert proc.returncode == 0, proc.stderr
     assert len(list(tmp_path.glob("*.tex"))) >= 8
+
+
+def test_short_text_is_not_judged(mirage_system):
+    from mirage.system import MIN_TEXT_WORDS
+
+    rep = mirage_system.analyze(text="far too short to judge")
+    assert rep["text"]["verdict"] == "uncertain" and "too short" in rep["text"]["note"].lower()
+    long_text = " ".join(["word"] * MIN_TEXT_WORDS)
+    assert "note" not in mirage_system.analyze(text=long_text)["text"]
+
+
+def test_audio_windows_cover_whole_clip():
+    import numpy as np
+
+    from mirage.audio_detector import SR, windows
+
+    assert len(windows(np.zeros(SR), 4)) == 1 and len(windows(np.zeros(SR), 4)[0]) == 4 * SR  # padded
+    w = windows(np.arange(30 * SR, dtype=np.float32), 4)
+    assert 1 < len(w) <= 8 and all(len(x) == 4 * SR for x in w)
+    assert w[0][0] == 0 and w[-1][-1] == 30 * SR - 1  # first and last seconds are both used
+
+
+def test_low_ram_switch_skips_wav2vec(monkeypatch):
+    from mirage.system import load_audio
+
+    monkeypatch.setenv("MIRAGE_AUDIO_LIGHT", "1")
+    assert load_audio("w2v", "cpu") is None

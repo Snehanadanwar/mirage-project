@@ -81,7 +81,7 @@ runs reuse the cache in `data_cache/frames/`.
 ```bash
 python app.py      # opens http://127.0.0.1:7860: paste text, upload an image, .wav or .mp4
 MIRAGE_LITE=1 python app.py   # weak laptop: CPU only, ~7 MB of models (Windows: start_app.bat)
-python -m pytest tests        # 35 automated tests (Windows: run_tests.bat)
+python -m pytest tests        # 38 automated tests (Windows: run_tests.bat)
 ```
 Backup with no Python needed: double-click **`report.html`** (all result tables and charts, works offline;
 rebuild it with `python scripts/make_report.py`). Full results explained: `docs/06_RESULTS.md`.

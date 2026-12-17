@@ -54,7 +54,8 @@ sample files ready: one CIFAKE real and fake image from `data/cifake/test/`, a b
 ChatGPT paragraph and a paragraph you wrote yourself.
 
 **Lite mode (weak laptops):** `MIRAGE_LITE=1 .venv/bin/python app.py` (Windows: `start_app.bat`).
-It uses CPU only and the light models (TF-IDF text, CNN/ResNet-18 image, Mel-CNN audio, frame-average video).
+It uses CPU only and the light models: TF-IDF text, ResNet-18 image (trained on 7 GenImage generators),
+wav2vec 2.0 speech (or Mel-CNN with `MIRAGE_AUDIO_LIGHT=1` / `start_app_low_ram.bat`), frame-average video.
 See `09_WINDOWS_LAPTOP.md`.
 
 **Backup if the app will not start:** double-click `report.html` in the project folder. It is a single web page
@@ -63,7 +64,7 @@ with every results table and chart, and it needs no Python or internet. Rebuild 
 
 ## 4.4b Run the automated tests
 ```bash
-.venv/bin/python -m pytest tests -v          # 35 tests, ~1 min, offline, CPU only
+.venv/bin/python -m pytest tests -v          # 38 tests, ~1 min, offline, CPU only
 ```
 Windows: double-click `run_tests.bat`. CPU benchmark (size/latency table for the paper):
 `.venv/bin/python scripts/benchmark_cpu.py`.

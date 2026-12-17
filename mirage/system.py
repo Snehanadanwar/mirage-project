@@ -93,23 +93,47 @@ def load_image(tag, device):
 
 
 def load_audio(tag, device):
-    path = os.path.join(CKPT_DIR, f"audio_{tag}.pt")
-    if not os.path.exists(path):
-        return None
+    """Speech branch. Long recordings are cut into several windows and the logits are averaged."""
     import torch
 
-    from .audio_detector import build_melcnn
-    from .audio_detector import load_audio as read_wav
+    from .audio_detector import read_full, windows
 
-    ck = torch.load(path, map_location="cpu")
+    jl, pt = os.path.join(CKPT_DIR, f"audio_{tag}.joblib"), os.path.join(CKPT_DIR, f"audio_{tag}.pt")
+    if os.path.exists(jl):  # wav2vec 2.0 features + logistic regression
+        if os.environ.get("MIRAGE_AUDIO_LIGHT", "0").lower() in ("1", "true", "yes"):
+            return None  # very low-RAM laptops: skip the ~400 MB wav2vec model, use the small Mel-CNN
+        import joblib
+
+        from .audio_detector import load_w2v, w2v_embed
+
+        ck = joblib.load(jl)
+        try:  # uses the copy downloaded by setup (offline); downloads it once if it is missing
+            try:
+                w2v = load_w2v(device, ck["w2v_name"], local_only=True)
+            except OSError:
+                w2v = load_w2v(device, ck["w2v_name"])
+        except Exception as e:  # not installed / no internet: let the caller fall back to the Mel-CNN
+            print(f"[mirage] audio model '{tag}' unavailable ({type(e).__name__}); using the lighter model")
+            return None
+
+        def run(wav_path):
+            x = torch.from_numpy(np.stack(windows(read_full(wav_path, ck["trim_silence"]), ck["seconds"])))
+            return float(np.mean(ck["pipe"].decision_function(w2v_embed(w2v, x, ck["w2v_layer"], device))))
+
+        return run
+    if not os.path.exists(pt):
+        return None
+    from .audio_detector import build_melcnn
+
+    ck = torch.load(pt, map_location="cpu")
     model = build_melcnn()
     model.load_state_dict(ck["state_dict"])
     model.to(device).eval()
 
     def run(wav_path):
-        wav = read_wav(wav_path, ck["seconds"], ck["trim_silence"], False)
+        x = torch.from_numpy(np.stack(windows(read_full(wav_path, ck["trim_silence"]), ck["seconds"])))
         with torch.no_grad():
-            return float(model(torch.from_numpy(wav).unsqueeze(0).to(device))[0])
+            return float(model(x.to(device)).reshape(-1).mean())
 
     return run
 
@@ -140,9 +164,12 @@ def load_video(tag, device):
 
 # Checkpoint preference per modality: the first one that exists is used.
 # LITE mode (weak laptops: CPU only, little RAM) skips the heavy RoBERTa text model.
-BRANCHES = {"text": (load_text, ["roberta", "tfidf"]), "image": (load_image, ["resnet18", "cnn"]),
-            "audio": (load_audio, ["melcnn"]), "video": (load_video, ["temporal", "frame"])}
-LITE_TAGS = {"text": ["tfidf"], "image": ["cnn", "resnet18"], "audio": ["melcnn"], "video": ["frame", "temporal"]}
+BRANCHES = {"text": (load_text, ["roberta", "tfidf"]), "image": (load_image, ["resnet18_genimage_all", "resnet18", "cnn"]),
+            "audio": (load_audio, ["w2v", "melcnn"]), "video": (load_video, ["temporal", "frame"])}
+LITE_TAGS = {"text": ["tfidf"], "image": ["resnet18_genimage_all", "cnn"], "audio": ["w2v", "melcnn"], "video": ["frame", "temporal"]}
+
+
+MIN_TEXT_WORDS = 40  # below this the text detectors are close to guessing (see docs/06_RESULTS.md)
 
 
 def is_lite():
@@ -180,6 +207,12 @@ class Mirage:
             p = float(1.0 / (1.0 + np.exp(-fn(x) / t)))
             report[modality] = {"p_synthetic": p, "verdict": verdict(p, conf),
                                 "guarantee": f"{1 - conf['alpha']:.0%} conformal" if conf else "fixed band"}
+            n_words = len(x.split()) if modality == "text" else None
+            if n_words is not None and n_words < MIN_TEXT_WORDS:
+                # Measured on HC3: with 10-20 words accuracy is only 53-68%, i.e. close to guessing.
+                report[modality]["verdict"] = "uncertain"
+                report[modality]["note"] = (f"Too short to judge ({n_words} words). "
+                                            f"Paste at least {MIN_TEXT_WORDS} words for a reliable answer.")
         ps = [r["p_synthetic"] for r in report.values()]
         if ps:
             report["aggregate"] = {"p_any_synthetic": 1.0 - float(np.prod([1 - p for p in ps])),

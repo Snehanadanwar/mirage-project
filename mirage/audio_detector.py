@@ -179,34 +179,75 @@ def lfcc_featurizer(args, device):
     return featurize
 
 
-def w2v_featurizer(args, device, name="facebook/wav2vec2-base"):
-    import torch
-    from transformers import Wav2Vec2Model
+W2V_NAME = "facebook/wav2vec2-base"
 
-    model = Wav2Vec2Model.from_pretrained(name).to(device).eval()
+
+def load_w2v(device, name=W2V_NAME, local_only=False):
+    """local_only=True: use only the copy already on disk (no network), e.g. in the app."""
+    from transformers import Wav2Vec2Model
+    from transformers.utils import logging as hf_logging
+
+    hf_logging.set_verbosity_error()  # hide the harmless "unexpected keys" report (pre-training heads we don't use)
+    return Wav2Vec2Model.from_pretrained(name, local_files_only=local_only).to(device).eval()
+
+
+def w2v_embed(model, x, layer, device):
+    """Mean-pooled hidden states of one wav2vec 2.0 layer for a batch of waveforms x [B, T]."""
+    import torch
+
+    with torch.no_grad():
+        x = (x - x.mean(1, keepdim=True)) / (x.std(1, keepdim=True) + 1e-7)
+        hs = model(x.to(device), output_hidden_states=True).hidden_states[layer]
+        return hs.mean(1).float().cpu().numpy()
+
+
+def w2v_featurizer(args, device, name=W2V_NAME):
+    model = load_w2v(device, name)
 
     def featurize(items, perturb):
         from tqdm import tqdm
 
-        out = []
-        with torch.no_grad():
-            for x in tqdm(batch_iter(items, args, perturb, bs=16), desc="wav2vec2", leave=False):
-                x = (x - x.mean(1, keepdim=True)) / (x.std(1, keepdim=True) + 1e-7)
-                hs = model(x.to(device), output_hidden_states=True).hidden_states[args.w2v_layer]
-                out.append(hs.mean(1).float().cpu().numpy())
+        out = [w2v_embed(model, x, args.w2v_layer, device)
+               for x in tqdm(batch_iter(items, args, perturb, bs=16), desc="wav2vec2", leave=False)]
         return np.concatenate(out)
 
     return featurize
 
 
-def run_feature_lr(featurize, train_items):
+def run_feature_lr(featurize, train_items, save_as=None, meta=None):
+    """Logistic regression on fixed features. save_as: checkpoint name, so the app can load the model."""
     from sklearn.linear_model import LogisticRegression
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import StandardScaler
 
     pipe = make_pipeline(StandardScaler(), LogisticRegression(max_iter=3000, class_weight="balanced"))
     pipe.fit(featurize(train_items, None), [y for _, y, _ in train_items])
+    if save_as:
+        import joblib
+
+        os.makedirs(CKPT_DIR, exist_ok=True)
+        joblib.dump(dict(meta or {}, pipe=pipe), os.path.join(CKPT_DIR, f"audio_{save_as}.joblib"))
     return cached(lambda items, perturb: pipe.decision_function(featurize(items, perturb)))
+
+
+def windows(wav, seconds, max_windows=8):
+    """Split a long recording into up to max_windows evenly spaced windows of `seconds` (repeat-pad short ones),
+    so the app looks at the whole clip instead of only its first seconds."""
+    n = int(SR * seconds)
+    if len(wav) <= n:
+        return [np.tile(wav, int(np.ceil(n / max(len(wav), 1))))[:n]]
+    starts = np.linspace(0, len(wav) - n, min(max_windows, int(np.ceil(len(wav) / n)))).astype(int)
+    return [wav[s:s + n] for s in starts]
+
+
+def read_full(path, trim):
+    import soundfile as sf
+
+    wav, sr = sf.read(path, dtype="float32", always_2d=True)
+    wav = wav.mean(1)
+    if sr != SR:
+        wav = resample(wav, sr, SR)
+    return trim_silence(wav) if trim else wav
 
 
 # ----------------------------------------------------------------------------- MelCNN
@@ -320,7 +361,9 @@ def main():
     if args.model == "lfcc":
         score_fn = run_feature_lr(lfcc_featurizer(args, device), train_items)
     elif args.model == "w2v":
-        score_fn = run_feature_lr(w2v_featurizer(args, device), train_items)
+        score_fn = run_feature_lr(w2v_featurizer(args, device), train_items, save_as=tag,
+                                  meta={"seconds": args.seconds, "trim_silence": args.trim_silence,
+                                        "w2v_layer": args.w2v_layer, "w2v_name": W2V_NAME})
     else:
         score_fn = run_melcnn(train_items, val_items, args, device, tag)
 

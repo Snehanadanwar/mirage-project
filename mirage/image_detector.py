@@ -302,6 +302,7 @@ def main():
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--no-pretrained", action="store_true", help="random init (offline use / tests)")
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--tag", default=None, help="name for the checkpoint/results (default: derived from options)")
     args = ap.parse_args()
     args.img_size = args.img_size or (32 if args.model == "cnn" else 128)
     set_seed(args.seed)
@@ -320,6 +321,7 @@ def main():
         tag = args.model
     print(f"train={len(train_items)} val={len(val_items)} test={len(test_items)} ood_splits={list(extra)}")
     tag += "_aug" if args.robust_aug else ""
+    tag = args.tag or tag
     device = get_device()
     if args.model == "fft":
         score_fn = run_fft(train_items, args)
