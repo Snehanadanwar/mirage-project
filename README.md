@@ -2,7 +2,7 @@
 
 B.Tech major project: one extensible system that detects **AI-generated text, images, speech and
 video**. It gives a **calibrated probability** and says **"uncertain"** when unsure. It is tested on
-**unseen generators, compression/noise, and dataset shortcutss**.
+**unseen generators, compression/noise, and dataset shortcuts**.
 
 ```
 mirage/
