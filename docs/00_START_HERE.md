@@ -14,6 +14,7 @@ defend every part of it. Read the files in order.
 | 7 | [07_VIVA_QUESTIONS.md](07_VIVA_QUESTIONS.md) | 60+ likely viva questions with model answers | 60 min |
 | 8 | [08_GLOSSARY.md](08_GLOSSARY.md) | Every technical term in one place | reference |
 | 9 | [09_WINDOWS_LAPTOP.md](09_WINDOWS_LAPTOP.md) | Running MIRAGE on a low-end Windows laptop (lite mode) | 5 min |
+| 10 | [10_DEPLOY_ONLINE.md](10_DEPLOY_ONLINE.md) | Putting it online: results website (Vercel) + live app (Hugging Face Spaces) | 10 min |
 
 **One-line pitch (memorise this):**
 > MIRAGE is one plug-in framework that detects AI-generated text, images, speech and video. It gives

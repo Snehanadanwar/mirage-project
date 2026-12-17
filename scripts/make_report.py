@@ -1,6 +1,7 @@
 """Build report.html: a single self-contained web page with every result table and chart.
 
     python scripts/make_report.py        # -> report.html (open it in any browser, works offline)
+                                         #    and site/index.html (the website deployed on Vercel)
 
 Useful as a backup during the viva: it needs no Python, no models and no internet to view.
 """
@@ -63,21 +64,27 @@ def report_card_df():
 
 def main():
     bench = os.path.join(mt.RES, "system", "benchmark.json")
-    parts = [f"""<!doctype html><html><head><meta charset="utf-8"><title>MIRAGE results</title>
+    parts = [f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MIRAGE results</title>
 <style>body{{font-family:Segoe UI,Helvetica,Arial,sans-serif;max-width:1150px;margin:auto;padding:20px;color:#222}}
 h1{{margin-bottom:0}} h2{{border-bottom:2px solid #ddd;padding-bottom:4px;margin-top:40px}}
 table{{border-collapse:collapse;font-size:13px;margin:10px 0}} td,th{{border:1px solid #ccc;padding:4px 8px;text-align:center}}
-th{{background:#f3f3f3}} img{{max-width:49%;vertical-align:top}} .note{{color:#666;font-size:13px}}</style></head><body>
+th{{background:#f3f3f3}} img{{max-width:49%;vertical-align:top}} .note{{color:#666;font-size:13px}}
+.scroll{{overflow-x:auto}} #live a{{display:inline-block;margin-top:14px;padding:10px 18px;background:#e8590c;color:#fff;
+border-radius:6px;text-decoration:none;font-weight:600}} @media (max-width:800px){{img{{max-width:100%}}}}</style>
+<script src="config.js"></script></head><body>
 <h1>MIRAGE: results report</h1>
+<div id="live"></div>
+<script>if (window.MIRAGE_LIVE_APP_URL) document.getElementById("live").innerHTML =
+  '<a href="' + encodeURI(window.MIRAGE_LIVE_APP_URL) + '" target="_blank" rel="noopener">Try the live detector &rarr;</a>';</script>
 <p class="note">Multi-modal Identification of Realistic AI-Generated Evidence · generated {date.today()} from <code>results/</code></p>
 <h2>Cross-modal reliability report card</h2>
 <p class="note">Strongest detector per modality. "Conformal coverage" should be ≥95% when the 95% guarantee holds;
 "under shift" = unseen domains/generators/attacks/methods and post-processing.</p>
-{report_card_df().to_html(index=False)}
+<div class="scroll">{report_card_df().to_html(index=False)}</div>
 <h2>Does the conformal guarantee survive distribution shift?</h2>{fig_html(app.conformal_plot())}"""]
     for mod in ("text", "image", "audio", "video"):
         table = app.metrics_table(mod)
-        parts.append(f"<h2>{mod.capitalize()}</h2>{table.to_html(index=False)}")
+        parts.append(f'<h2>{mod.capitalize()}</h2><div class="scroll">{table.to_html(index=False)}</div>')
         if "info" in table.columns:
             continue
         tags = list(app.load_results(mod))
@@ -88,10 +95,11 @@ th{{background:#f3f3f3}} img{{max-width:49%;vertical-align:top}} .note{{color:#6
         b = json.load(open(bench))
         parts.append(f"<h2>CPU deployment cost ({b['threads']} CPU threads)</h2>" + pd.DataFrame(b["rows"]).to_html(index=False))
     parts.append("</body></html>")
-    out = os.path.join(ROOT, "report.html")
-    with open(out, "w", encoding="utf-8") as f:
-        f.write("\n".join(parts))
-    print(f"wrote {out} ({os.path.getsize(out) / 1e6:.1f} MB)")
+    os.makedirs(os.path.join(ROOT, "site"), exist_ok=True)
+    for out in (os.path.join(ROOT, "report.html"), os.path.join(ROOT, "site", "index.html")):
+        with open(out, "w", encoding="utf-8") as f:
+            f.write("\n".join(parts))
+        print(f"wrote {out} ({os.path.getsize(out) / 1e6:.1f} MB)")
 
 
 if __name__ == "__main__":

@@ -49,9 +49,11 @@ def detect(text, image, audio, video):
             probs[f"{m}: synthetic"] = r["p_synthetic"]
     if len(rep) > 2:
         a = rep["aggregate"]
-        lines.append(f"| **combined** | {a['p_any_synthetic']:.3f} | {a['verdict']} | noisy-OR |")
-    lines.append("\n🟡 *uncertain* means the detector cannot decide while keeping its error guarantee; "
-                 "a human should check this item.")
+        icon = {"likely synthetic": "🔴", "likely authentic": "🟢"}.get(a["verdict"], "🟡")
+        lines.append(f"| **combined** | {a['p_any_synthetic']:.3f} | {icon} {a['verdict']} | noisy-OR P; verdict from items |")
+    if any(r.get("verdict") == "uncertain" for r in rep.values()):
+        lines.append("\n🟡 *uncertain* means the detector cannot decide while keeping its error guarantee; "
+                     "a human should check this item.")
     return "\n".join(lines), probs
 
 
@@ -261,7 +263,7 @@ One framework that checks **text, images, speech and video** for AI generation.
 
 def build():
     avail = M.available()
-    with gr.Blocks() as demo:
+    with gr.Blocks(delete_cache=(1800, 3600)) as demo:  # temporary upload copies are deleted after about 1 hour
         loaded = ", ".join(f"{k} ({NICE.get(M.tags[k], M.tags[k])})" for k, v in avail.items() if v) or "none yet"
         gr.Markdown("# 🔍 MIRAGE: AI-generated content detection across text, image, audio and video\n"
                     f"Detectors loaded: **{loaded}**" + ("  ·  *lite mode (CPU)*" if M.lite else ""))
@@ -295,6 +297,17 @@ def build():
     return demo
 
 
+def server_host():
+    """Loopback by default: the app is only reachable from this computer.
+    Exception: inside a Hugging Face Space container (HF sets SPACE_ID), the server must accept
+    connections from the Space's own HTTPS proxy, which is the public entry point."""
+    if os.environ.get("MIRAGE_HOST"):
+        return os.environ["MIRAGE_HOST"]
+    return "0.0.0.0" if os.environ.get("SPACE_ID") else "127.0.0.1"
+
+
 if __name__ == "__main__":
-    build().launch(server_name="127.0.0.1", server_port=int(os.environ.get("PORT", 7860)),
-                   inbrowser=os.environ.get("MIRAGE_OPEN_BROWSER") == "1")
+    build().queue(default_concurrency_limit=2).launch(
+        server_name=server_host(), server_port=int(os.environ.get("PORT", 7860)),
+        inbrowser=os.environ.get("MIRAGE_OPEN_BROWSER") == "1",
+        max_file_size="25mb")  # uploads above 25 MB are rejected (protects the free public demo)

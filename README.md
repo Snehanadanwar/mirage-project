@@ -85,6 +85,7 @@ python -m pytest tests        # 35 automated tests (Windows: run_tests.bat)
 ```
 Backup with no Python needed: double-click **`report.html`** (all result tables and charts, works offline;
 rebuild it with `python scripts/make_report.py`). Full results explained: `docs/06_RESULTS.md`.
+Put it online for free (results website on Vercel + live app on Hugging Face Spaces): `docs/10_DEPLOY_ONLINE.md`.
 
 ## 5. Paper
 - PDF: `paper/mirage.pdf`. Source: `paper/mirage.tex`.
