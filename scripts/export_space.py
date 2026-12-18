@@ -5,13 +5,13 @@
 The Space runs the same app.py in lite mode on a free CPU. It contains only the code, the saved results
 (for the dashboard) and the light checkpoints. No datasets are included.
 """
+import glob
 import os
 import shutil
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "hf_space")
-LIGHT_CKPTS = ["text_tfidf.joblib", "image_resnet18_genimage_all.pt", "image_cnn.pt", "audio_w2v.joblib",
-               "audio_melcnn.pt"]
+LIGHT_CKPTS = ["text_tfidf_mage.joblib", "text_tfidf.joblib", "text_attrib.joblib", "image_resnet18_genimage_all.pt", "image_cnn.pt", "image_attrib_resnet18_genimage_all.joblib", "audio_w2v_chan.joblib", "audio_w2v_trim_chan.joblib", "audio_w2v.joblib", "audio_melcnn.pt", "audio_attrib_w2v_ens.joblib", "face_landmarker.task"] + [os.path.basename(p) for p in sorted(glob.glob(os.path.join(ROOT, "checkpoints", "trust_*.npz")))]
 
 README = """---
 title: MIRAGE
@@ -38,6 +38,7 @@ It is a research prototype. Do not use its output as proof that content is or is
 """
 
 SPACE_APP = '''"""Hugging Face Space entry point: runs app.py in lite mode (CPU, light models)."""
+import glob
 import os
 import runpy
 import sys
@@ -64,6 +65,8 @@ matplotlib>=3.6
 joblib>=1.3
 opencv-python-headless>=4.8,<5
 transformers>=4.36   # wav2vec 2.0 speech model (weights, ~360 MB, are downloaded on first start)
+mediapipe>=0.10.14
+imageio-ffmpeg>=0.4.9
 """
 
 
@@ -78,7 +81,7 @@ def main():
     for c in LIGHT_CKPTS:
         src = os.path.join(ROOT, "checkpoints", c)
         if not os.path.exists(src):
-            raise SystemExit(f"missing checkpoint {src}: train it first (see docs/04_HOW_TO_RUN.md)")
+            raise SystemExit(f"missing checkpoint {src}: train it first")
         shutil.copy(src, os.path.join(OUT, "checkpoints"))
     for name, text in (("README.md", README), ("space_app.py", SPACE_APP), ("requirements.txt", REQUIREMENTS)):
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:

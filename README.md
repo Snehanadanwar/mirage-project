@@ -12,10 +12,13 @@ mirage/
   audio_detector.py  ASVspoof 2019:   LFCC+LR | wav2vec2+LR | Mel-CNN
   video_detector.py  FaceForensics++: FFT+LR | ResNet-18 frame-avg | ResNet-18 + BiGRU
   system.py          unified Mirage class (plug-in branches + calibration + noisy-OR)
-app.py                       Gradio demo for the viva (text / image / audio / video)
-scripts/make_tables.py       results/*.json  ->  paper/tables/*.tex
+  forensics.py       trust check, attribution, localisation, measured signals, video cross-checks
+  service.py         analysis service used by the web app (history, settings, reports)
+server.py                    web app back end (FastAPI, 127.0.0.1 only)
+web/                         web app front end (plain HTML/CSS/JS, no build step)
+app.py                       older Gradio demo (start_classic.bat), kept as a fallback
+scripts/make_tables.py       results/*.json  ->  <paper folder>/tables/*.tex
 scripts/prepare_dfdc_sample.py  arranges the Kaggle DFDC sample for the video branch
-paper/mirage.tex, paper/mirage.pdf, paper/references.bib   IEEE paper
 ```
 
 ## 1. Where to run (free GPU)
@@ -70,25 +73,31 @@ done
 
 # --- PAPER TABLES + PDF ---
 python scripts/make_tables.py
-cd paper && tectonic mirage.tex       # or upload paper/ to overleaf.com
+cd <paper folder> && tectonic mirage.tex   # the paper is kept outside the repository
 ```
 Short on time or GPU? Add `--max-per-class 5000` (text/image/video) or `--max-train-per-system 1000`
 (audio), and say so in the paper. Kaggle sessions stop after 12 h, so download `results/`,
-`checkpoints/` and `paper/` after each run. The first video run extracts frames (slow); later
+`checkpoints/` and the paper tables after each run. The first video run extracts frames (slow); later
 runs reuse the cache in `data_cache/frames/`.
 
 ## 4. Demo (for the viva)
 ```bash
-python app.py      # opens http://127.0.0.1:7860: paste text, upload an image, .wav or .mp4
-MIRAGE_LITE=1 python app.py   # weak laptop: CPU only, ~7 MB of models (Windows: start_app.bat)
-python -m pytest tests        # 38 automated tests (Windows: run_tests.bat)
+MIRAGE_LITE=1 python server.py   # web app at http://127.0.0.1:7860 (Windows: start_app.bat)
+MIRAGE_LITE=1 MIRAGE_AUDIO_LIGHT=1 MIRAGE_TEXT_LIGHT=1 python server.py   # 4 GB RAM (start_app_low_ram.bat)
+python app.py                    # older Gradio demo (start_classic.bat)
+python -m pytest tests           # 57 automated tests (Windows: run_tests.bat)
 ```
+Pages: Overview, Analyze (text / image / speech / audio / video), Results dashboard, History, About, Settings.
+History is stored locally in `~/.mirage` (change with `MIRAGE_DATA_DIR`). The server listens on 127.0.0.1 only;
+other ports: `MIRAGE_PORT=7861`. The DistilRoBERTa text model (`checkpoints/text_distilroberta_mage/`, ~320 MB)
+is too large for GitHub: without it the app falls back to TF-IDF automatically.
+
+Update an existing copy: close the app, `git pull`, then `pip install -r requirements-lite.txt` if the
+requirements changed, start the app again and press Ctrl+F5 in the browser.
 Backup with no Python needed: double-click **`report.html`** (all result tables and charts, works offline;
-rebuild it with `python scripts/make_report.py`). Full results explained: `docs/06_RESULTS.md`.
-Put it online for free (results website on Vercel + live app on Hugging Face Spaces): `docs/10_DEPLOY_ONLINE.md`.
+rebuild it with `python scripts/make_report.py`).
 
 ## 5. Paper
-- PDF: `paper/mirage.pdf`. Source: `paper/mirage.tex`.
 - Red `[FILL: ...]` boxes = where **your** results/analysis go. None may remain at submission.
 - Replace author names, college and guide. Verify every reference on Google Scholar.
 

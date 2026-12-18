@@ -59,6 +59,36 @@ def load_hc3(csv_path=None, min_words=10):
     return rows
 
 
+# MAGE (Li et al., 2024): 27 LLMs from 8 families, 10 writing domains; label 1 = HUMAN in the original files.
+MAGE_FAMILIES = [("gpt-3.5", "OpenAI GPT"), ("davinci", "OpenAI GPT"), ("gpt4", "OpenAI GPT"),
+                 ("flan_t5", "Google Flan-T5"), ("t0_", "BigScience T0"), ("bloom", "BigScience BLOOM"),
+                 ("opt_", "Meta OPT"), ("glm", "Tsinghua GLM"), ("gpt_j", "EleutherAI GPT-J/NeoX"),
+                 ("gpt_neox", "EleutherAI GPT-J/NeoX")]
+
+
+def mage_family(src):
+    s = src.lower()
+    if s.endswith("_human"):
+        return "human"
+    for key, fam in MAGE_FAMILIES:
+        if key in s:
+            return fam
+    if s.split("_")[-1].endswith("b"):  # 7B, 13B, 30B, 65B
+        return "Meta LLaMA"
+    return "other"
+
+
+def load_mage(root, split, max_per_class=None, seed=42):
+    """Rows (text, label 1=AI, domain, family) from data/mage/<split>.csv."""
+    import pandas as pd
+
+    df = pd.read_csv(os.path.join(root, f"{split}.csv"))
+    rows = [dict(text=clean_text(str(t)), label=1 - int(lab), domain=str(src).split("_")[0], family=mage_family(src),
+                 group=f"mage:{i}") for i, (t, lab, src) in enumerate(zip(df.text, df.label, df.src))
+            if isinstance(t, str) and len(t.split()) >= 10]
+    return balance(rows, seed, max_per_class) if max_per_class else rows
+
+
 def group_split(rows, seed, val_frac=0.1, test_frac=0.2):
     """Split by question so answers to the same question never appear in both train and test."""
     groups = sorted({r["group"] for r in rows})
@@ -102,16 +132,17 @@ def perturb_text(text, rate, seed):
 
 
 # ----------------------------------------------------------------------------- detectors
-def build_tfidf(train_x, train_y, args):
+def build_tfidf(train_x, train_y, args, save_name="text_tfidf", max_features=100_000):
     import joblib
     from sklearn.feature_extraction.text import TfidfVectorizer
     from sklearn.linear_model import LogisticRegression
 
-    vec = TfidfVectorizer(ngram_range=(1, 2), min_df=2, max_features=100_000, sublinear_tf=True)
+    vec = TfidfVectorizer(ngram_range=(1, 2), min_df=2, max_features=max_features, sublinear_tf=True,
+                          dtype=np.float32)
     clf = LogisticRegression(max_iter=3000, C=4.0)
     clf.fit(vec.fit_transform(train_x), train_y)
     os.makedirs(CKPT_DIR, exist_ok=True)
-    joblib.dump((vec, clf), os.path.join(CKPT_DIR, "text_tfidf.joblib"))
+    joblib.dump((vec, clf), os.path.join(CKPT_DIR, f"{save_name}.joblib"))
     names, coef = np.array(vec.get_feature_names_out()), clf.coef_[0]
     order = np.argsort(coef)
     info = {"top_ai_ngrams": names[order[-25:]][::-1].tolist(),
@@ -220,6 +251,18 @@ class TransformerDetector:
                 out.append((lg[:, 1] - lg[:, 0]).cpu().numpy())
         return np.concatenate(out) if out else np.zeros(0)
 
+    def embed(self, xs, batch_size=32):
+        """Last-layer [CLS] representation of each text (used by the trust check)."""
+        import torch
+
+        self.model.eval()
+        out = []
+        with torch.no_grad():
+            for b in range(0, len(xs), batch_size):
+                hs = self.model(**self._enc(xs[b:b + batch_size]), output_hidden_states=True).hidden_states[-1]
+                out.append(hs[:, 0].float().cpu().numpy())
+        return np.concatenate(out) if out else np.zeros((0, 1))
+
     def save(self, path):
         self.model.save_pretrained(path)
         self.tok.save_pretrained(path)
@@ -232,6 +275,9 @@ def main():
     ap.add_argument("--backbone", default="roberta-base", help="HF model for --model roberta "
                     "(e.g. distilroberta-base for a faster run)")
     ap.add_argument("--csv", help="optional custom CSV with columns text,label[,domain][,group]")
+    ap.add_argument("--dataset", choices=["hc3", "mage"], default="hc3",
+                    help="mage: train on MAGE (27 LLMs) + HC3; extra tests on HC3 and unseen GPT-4 texts")
+    ap.add_argument("--mage-dir", default="data/mage")
     ap.add_argument("--train-domain", choices=HC3_DOMAINS, help="train on one domain, test on the others")
     ap.add_argument("--max-per-class", type=int, default=None, help="cap training samples per class")
     ap.add_argument("--max-eval", type=int, default=3000, help="cap val/test samples per class")
@@ -244,6 +290,8 @@ def main():
     args = ap.parse_args()
 
     set_seed(args.seed)
+    if args.dataset == "mage":
+        return main_mage(args)
     rows = load_hc3(args.csv)
     print(f"loaded {len(rows)} texts "
           f"({sum(r['label'] for r in rows)} AI / {sum(1 - r['label'] for r in rows)} human)")
@@ -278,6 +326,66 @@ def main():
         for r in args.perturb_rates
     }
     evaluate_and_save("text", tag, score_fn, val, test, perturbations, extra, info)
+
+
+def main_mage(args):
+    """TF-IDF on MAGE + HC3 (the deployed text detector) and a model-family attribution head."""
+    hc3 = group_split(load_hc3(), args.seed)
+    cap = args.max_per_class or 60000
+    train_rows = load_mage(args.mage_dir, "train", cap, args.seed) + balance(hc3["train"], args.seed)
+    val = xy(load_mage(args.mage_dir, "valid", args.max_eval, args.seed))
+    test = xy(load_mage(args.mage_dir, "test", args.max_eval, args.seed))
+    train = xy(train_rows)
+    print(f"train={len(train[0])} val={len(val[0])} test={len(test[0])}")
+    if args.model == "tfidf":
+        tag = "tfidf_mage"
+        score_fn, info = build_tfidf(train[0], train[1], args, save_name=f"text_{tag}", max_features=200_000)
+    elif args.model == "roberta":
+        tag = args.backbone.split("/")[-1].replace("-base", "") + "_mage"  # e.g. distilroberta_mage
+        detector = TransformerDetector(args.backbone, get_device(), args.max_len)
+        detector.fit(train[0], train[1], args.epochs, args.lr, args.batch_size, args.seed)
+        detector.save(os.path.join(CKPT_DIR, f"text_{tag}"))
+        score_fn, info = detector.logits, {"backbone": args.backbone}
+    else:
+        raise SystemExit("--dataset mage supports --model tfidf or roberta")
+    gpt4 = load_mage(args.mage_dir, "test_ood_set_gpt")
+    gpt4p = load_mage(args.mage_dir, "test_ood_set_gpt_para")
+    extra = {"HC3 (ChatGPT answers)": xy(balance(hc3["test"], args.seed, args.max_eval)),
+             "unseen GPT-4 + unseen domains": xy(gpt4), "unseen GPT-4, paraphrased": xy(gpt4p)}
+    for n in (20, 40, 80):
+        extra[f"first {n} words"] = ([" ".join(t.split()[:n]) for t in test[0]], test[1])
+    perturbations = {
+        f"typo_{int(r * 100)}pct": ([perturb_text(t, r, args.seed + i) for i, t in enumerate(test[0])], test[1])
+        for r in args.perturb_rates
+    }
+    if args.model == "tfidf":
+        build_attribution([r for r in train_rows if r["label"] == 1 and r.get("family")],
+                          [r for r in load_mage(args.mage_dir, "test") if r["label"] == 1], info)
+    evaluate_and_save("text", tag, score_fn, val, test, perturbations, extra, info)
+
+
+def build_attribution(train_rows, test_rows, info, save_name="text_attrib"):
+    """Which LLM family wrote it? TF-IDF + multinomial LR over the 8 MAGE families (AI texts only)."""
+    import joblib
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
+
+    tr = [r for r in train_rows if r["family"] not in ("human", "other")]
+    te = [r for r in test_rows if r["family"] not in ("human", "other")]
+    vec = TfidfVectorizer(ngram_range=(1, 2), min_df=3, max_features=100_000, sublinear_tf=True, dtype=np.float32)
+    clf = LogisticRegression(max_iter=2000, C=4.0)
+    clf.fit(vec.fit_transform([r["text"] for r in tr]), [r["family"] for r in tr])
+    pred = clf.predict(vec.transform([r["text"] for r in te]))
+    y = [r["family"] for r in te]
+    labels = list(clf.classes_)
+    info["attribution"] = {"classes": labels, "accuracy": float(accuracy_score(y, pred)),
+                           "macro_f1": float(f1_score(y, pred, average="macro")),
+                           "chance": 1.0 / len(labels), "n_test": len(te),
+                           "confusion": confusion_matrix(y, pred, labels=labels).tolist()}
+    print(f"[attribution] {len(labels)} families: accuracy={info['attribution']['accuracy']:.3f} "
+          f"macro-F1={info['attribution']['macro_f1']:.3f} (chance {1 / len(labels):.3f})")
+    joblib.dump((vec, clf), os.path.join(CKPT_DIR, f"{save_name}.joblib"))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,209 @@
+{
+  "tag": "w2v_ens",
+  "attribution": {
+    "classes": [
+      "A01",
+      "A02",
+      "A03",
+      "A04",
+      "A05",
+      "A06"
+    ],
+    "accuracy_dev": 0.9966666666666667,
+    "macro_f1_dev": 0.9966663332999967,
+    "chance": 0.16666666666666666,
+    "open_set_eval": {
+      "A07": {
+        "said_unknown": 0.06666666666666667,
+        "correct_if_known": null
+      },
+      "A08": {
+        "said_unknown": 0.03333333333333333,
+        "correct_if_known": null
+      },
+      "A09": {
+        "said_unknown": 0.16666666666666666,
+        "correct_if_known": null
+      },
+      "A10": {
+        "said_unknown": 0.0,
+        "correct_if_known": null
+      },
+      "A11": {
+        "said_unknown": 0.05,
+        "correct_if_known": null
+      },
+      "A12": {
+        "said_unknown": 0.0,
+        "correct_if_known": null
+      },
+      "A13": {
+        "said_unknown": 0.0,
+        "correct_if_known": null
+      },
+      "A14": {
+        "said_unknown": 0.25,
+        "correct_if_known": null
+      },
+      "A15": {
+        "said_unknown": 0.26666666666666666,
+        "correct_if_known": null
+      },
+      "A16": {
+        "said_unknown": 0.0,
+        "correct_if_known": 1.0
+      },
+      "A17": {
+        "said_unknown": 0.06666666666666667,
+        "correct_if_known": null
+      },
+      "A18": {
+        "said_unknown": 0.06666666666666667,
+        "correct_if_known": null
+      },
+      "A19": {
+        "said_unknown": 0.0,
+        "correct_if_known": 0.9333333333333333
+      }
+    }
+  },
+  "trust_experiment": {
+    "clean": {
+      "familiarity": {
+        "n": 300,
+        "decided_without_trust": 0.95,
+        "error_without_trust": 0.021052631578947368,
+        "decided_with_trust": 0.8033333333333333,
+        "error_with_trust": 0.008298755186721992,
+        "flagged_by_trust": 0.16666666666666663,
+        "false_accusations_without": 0,
+        "false_accusations_with": 0
+      },
+      "stability": {
+        "n": 300,
+        "decided_without_trust": 0.95,
+        "error_without_trust": 0.021052631578947368,
+        "decided_with_trust": 0.8066666666666666,
+        "error_with_trust": 0.01652892561983471,
+        "flagged_by_trust": 0.18999999999999995,
+        "false_accusations_without": 0,
+        "false_accusations_with": 0
+      },
+      "both": {
+        "n": 300,
+        "decided_without_trust": 0.95,
+        "error_without_trust": 0.021052631578947368,
+        "decided_with_trust": 0.6933333333333334,
+        "error_with_trust": 0.009615384615384616,
+        "flagged_by_trust": 0.30333333333333334,
+        "false_accusations_without": 0,
+        "false_accusations_with": 0
+      }
+    },
+    "room_echo": {
+      "familiarity": {
+        "n": 300,
+        "decided_without_trust": 0.9166666666666666,
+        "error_without_trust": 0.10181818181818182,
+        "decided_with_trust": 0.006666666666666667,
+        "error_with_trust": 0.0,
+        "flagged_by_trust": 0.9933333333333333,
+        "false_accusations_without": 6,
+        "false_accusations_with": 0
+      },
+      "stability": {
+        "n": 300,
+        "decided_without_trust": 0.9166666666666666,
+        "error_without_trust": 0.10181818181818182,
+        "decided_with_trust": 0.75,
+        "error_with_trust": 0.044444444444444446,
+        "flagged_by_trust": 0.24,
+        "false_accusations_without": 6,
+        "false_accusations_with": 1
+      },
+      "both": {
+        "n": 300,
+        "decided_without_trust": 0.9166666666666666,
+        "error_without_trust": 0.10181818181818182,
+        "decided_with_trust": 0.006666666666666667,
+        "error_with_trust": 0.0,
+        "flagged_by_trust": 0.9933333333333333,
+        "false_accusations_without": 6,
+        "false_accusations_with": 0
+      }
+    },
+    "laptop_mic": {
+      "familiarity": {
+        "n": 300,
+        "decided_without_trust": 0.8666666666666667,
+        "error_without_trust": 0.11153846153846154,
+        "decided_with_trust": 0.0,
+        "error_with_trust": NaN,
+        "flagged_by_trust": 1.0,
+        "false_accusations_without": 3,
+        "false_accusations_with": 0
+      },
+      "stability": {
+        "n": 300,
+        "decided_without_trust": 0.8666666666666667,
+        "error_without_trust": 0.11153846153846154,
+        "decided_with_trust": 0.74,
+        "error_with_trust": 0.08108108108108109,
+        "flagged_by_trust": 0.23333333333333328,
+        "false_accusations_without": 3,
+        "false_accusations_with": 1
+      },
+      "both": {
+        "n": 300,
+        "decided_without_trust": 0.8666666666666667,
+        "error_without_trust": 0.11153846153846154,
+        "decided_with_trust": 0.0,
+        "error_with_trust": NaN,
+        "flagged_by_trust": 1.0,
+        "false_accusations_without": 3,
+        "false_accusations_with": 0
+      }
+    },
+    "noise_10dB": {
+      "familiarity": {
+        "n": 300,
+        "decided_without_trust": 0.8966666666666666,
+        "error_without_trust": 0.07063197026022305,
+        "decided_with_trust": 0.0,
+        "error_with_trust": NaN,
+        "flagged_by_trust": 1.0,
+        "false_accusations_without": 6,
+        "false_accusations_with": 0
+      },
+      "stability": {
+        "n": 300,
+        "decided_without_trust": 0.8966666666666666,
+        "error_without_trust": 0.07063197026022305,
+        "decided_with_trust": 0.77,
+        "error_with_trust": 0.03896103896103896,
+        "flagged_by_trust": 0.20666666666666667,
+        "false_accusations_without": 6,
+        "false_accusations_with": 1
+      },
+      "both": {
+        "n": 300,
+        "decided_without_trust": 0.8966666666666666,
+        "error_without_trust": 0.07063197026022305,
+        "decided_with_trust": 0.0,
+        "error_with_trust": NaN,
+        "flagged_by_trust": 1.0,
+        "false_accusations_without": 6,
+        "false_accusations_with": 0
+      }
+    }
+  },
+  "localisation": {
+    "mean_window_auc": 0.93125,
+    "n": 80
+  },
+  "voice_consistency": {
+    "threshold": 0.9856597065925599,
+    "auc": 1.0,
+    "spliced_detected_at_threshold": 1.0
+  }
+}

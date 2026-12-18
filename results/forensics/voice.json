@@ -1,0 +1,9 @@
+{
+  "threshold": 0.8876462668180466,
+  "n_same": 80,
+  "n_spliced": 80,
+  "auc": 0.7959375,
+  "spliced_detected_at_threshold": 0.35,
+  "same_flagged_at_threshold": 0.05,
+  "tag": "w2v_ens"
+}

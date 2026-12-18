@@ -19,18 +19,16 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
+from mirage import report as R  # noqa: E402
 from mirage.common import RESULTS_DIR  # noqa: E402
+from mirage.forensics import Forensics  # noqa: E402
+from mirage.names import NICE  # noqa: E402
 from mirage.system import MIN_TEXT_WORDS, Mirage  # noqa: E402
 
 M = Mirage()
+F = Forensics(M, stability=os.environ.get("MIRAGE_STABILITY", "1") == "1")
 MODALITIES = ["text", "image", "audio", "video"]
-NICE = {"tfidf": "TF-IDF + LR", "gltr": "GPT-2 stats + LR", "roberta": "RoBERTa", "fft": "Fourier + LR",
-        "cnn": "CNN (scratch)", "resnet18": "ResNet-18", "efficientnet_b0": "EfficientNet-B0",
-        "resnet18_aug": "ResNet-18 + deg. aug.", "lfcc": "LFCC + LR", "w2v": "wav2vec 2.0 + LR",
-        "melcnn": "Mel-CNN", "melcnn_trim": "Mel-CNN + silence trim", "frame": "ResNet-18 frame avg.",
-        "temporal": "ResNet-18 + BiGRU", "fft_genimage_SD15": "Fourier + LR (GenImage, SD1.5)",
-        "resnet18_genimage_SD15": "ResNet-18 (GenImage, SD1.5)",
-        "resnet18_genimage_all": "ResNet-18 (GenImage, 7 generators)"}
+NICE = dict(NICE)  # names live in mirage/names.py (shared with the web app)
 MAIN = {"text": "roberta", "image": "resnet18", "audio": "melcnn", "video": "temporal"}
 AUDIT = dict(MAIN, image="resnet18_genimage_SD15", audio="w2v")  # image audit uses the GenImage (unseen-generator) model
 
@@ -79,6 +77,38 @@ def detect(text, image, audio, video):
 
 def detect_ui(text, image, audio, video):
     return detect(text, image, audio, video)[0]
+
+
+def _open_image(path):
+    from PIL import Image
+
+    if not path:
+        return None, None
+    with open(path, "rb") as f:
+        raw = f.read()
+    import io
+
+    return Image.open(io.BytesIO(raw)), raw
+
+
+def forensic_ui(text, image_path, audio, video, transcript):
+    """Full analysis: verdict, trust check, attribution, localisation, measured signals, cross-modal consistency.
+    Returns (HTML shown in the app, path of the downloadable HTML report)."""
+    img, raw = _open_image(image_path)
+    if not any([text and text.strip(), img is not None, audio, video]):
+        return ('<div class="empty">Add some text, an image, a speech clip or a video, then press '
+                '<b>Analyze</b>.</div>'), None
+    res = F.analyze(text=text if text and text.strip() else None, image=img, image_bytes=raw, audio=audio,
+                    video=video, transcript=transcript)
+    thumb = R.thumbnail(img) if img is not None else None
+    models = {m: NICE.get(M.tags[m], M.tags[m]) for m in M.tags}
+    import tempfile
+    import time
+
+    path = os.path.join(tempfile.mkdtemp(prefix="mirage_"), f"MIRAGE_report_{time.strftime('%Y%m%d_%H%M%S')}.html")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(R.render(res, standalone=True, thumb=thumb, models=models))
+    return R.render(res, thumb=thumb), path
 
 
 # ----------------------------------------------------------------------------- dashboard helpers
@@ -278,10 +308,24 @@ One framework that checks **text, images, speech and video** for AI generation.
 
 | Modality | Training data | Models in the study | Used in this app |
 |---|---|---|---|
-| Text | HC3 (human vs ChatGPT answers) | TF-IDF, GPT-2 statistics, RoBERTa | RoBERTa (full) / TF-IDF (lite) |
+| Text | HC3 (human vs ChatGPT); MAGE (27 AI models, 10 domains) | TF-IDF, GPT-2 statistics, RoBERTa, DistilRoBERTa | TF-IDF + LR trained on MAGE + HC3 |
 | Image | CIFAKE; GenImage (7 generators: SD, Midjourney, ADM, BigGAN, GLIDE, VQDM, Wukong) | Fourier, CNN, ResNet-18, EfficientNet | ResNet-18 trained on all 7 GenImage generators |
-| Speech | ASVspoof 2019 LA (19 TTS / voice-conversion systems) | LFCC, wav2vec 2.0, Mel-CNN | wav2vec 2.0 + LR (Mel-CNN if unavailable) |
-| Video | FaceForensics++ | Fourier, frame average, ResNet-18 + BiGRU | ResNet-18 + BiGRU (once trained) |
+| Speech | ASVspoof 2019 LA (19 TTS / voice-conversion systems) | LFCC, wav2vec 2.0, Mel-CNN | 2 wav2vec 2.0 heads (whole clip + silence-trimmed, room/mic augmented); Mel-CNN on low-RAM laptops |
+| Video | GRID audio-visual corpus (lip-sync, transcript checks); FaceForensics++ (face swaps, needs access) | lip-sync, voice consistency, Whisper-tiny transcript; frame / BiGRU models | picture + voice detectors + cross-modal checks |
+
+**What MIRAGE does after the probability** (the Detect tab shows all of it, and you can download it as a report)
+- **Trust check**: is this input like what the detector was trained on, and does the verdict survive small changes
+  (re-saving, slight noise, typos)? If not, the verdict is withheld instead of guessed.
+- **Who made it?**: the most likely generator family (8 text-model families, 7 image generators, 6 voice-cloning
+  systems), or "unknown / newer tool" when none fits.
+- **Where?**: the most AI-like sentences, image regions (incl. a local-edit warning), and seconds of a recording.
+- **Why?**: measured signals (sentence-length variation, vocabulary, typical LLM words, frequency peaks, pitch
+  variation, pauses ...) shown against the typical range of genuine and AI content.
+- **Video cross-checks**: do the lips move with the voice (and by how many ms are they off)? Is it the same voice
+  throughout? Does the claimed transcript match what is actually said? What kind of fake is it
+  (AI voice-over, dubbing / lip-sync edit, fully generated)?
+- **Authenticity report**: one score out of 100, the most suspicious part, and an HTML evidence report with the
+  SHA-256 fingerprint of every analysed file.
 
 **Limits (important):** detectors only know the generators they were trained on. Very new tools (e.g. the latest
 image or voice models) and heavily edited or compressed files can fool them. Treat the output as a signal, not proof.
@@ -344,15 +388,22 @@ def build():
                             t_in = gr.Textbox(show_label=False, lines=10, placeholder="Paste a paragraph here...")
                         with gr.Tab("🖼️ Image"):
                             gr.HTML('<div class="tip">A photo or picture (JPG/PNG). Best on unedited images.</div>')
-                            i_in = gr.Image(show_label=False, type="pil", height=320)
+                            # a file (not gr.Image) so the original bytes and metadata reach the provenance check
+                            i_in = gr.File(show_label=False, file_types=["image"], type="filepath", height=90)
+                            i_prev = gr.Image(show_label=False, interactive=False, height=260)
+                            i_in.change(lambda p: p, i_in, i_prev)
                         with gr.Tab("🎙️ Speech"):
                             gr.HTML('<div class="tip">A voice recording (WAV/FLAC/MP3). The whole clip is scanned '
                                     'in short windows.</div>')
                             a_in = gr.Audio(show_label=False, type="filepath")
                         with gr.Tab("🎬 Video"):
                             gr.HTML('<div class="tip">' + ("A short face video (MP4)." if avail.get("video") else
-                                    "No video model is trained yet, so video uploads are skipped.") + '</div>')
+                                    "A talking-face video (MP4, up to 20 s are analysed). MIRAGE checks the picture, "
+                                    "the voice, and whether lips, voice and words match.") + '</div>')
                             v_in = gr.Video(show_label=False, height=300)
+                            tr_in = gr.Textbox(label="What is said in the video (optional)", lines=2,
+                                               placeholder="e.g. the caption or quote the video claims; MIRAGE "
+                                                           "checks it against the actual speech")
                     with gr.Row():
                         clear = gr.Button("Clear", variant="secondary", scale=1)
                         btn = gr.Button("Analyze", variant="primary", scale=3, elem_id="analyze")
@@ -361,9 +412,10 @@ def build():
                     out = gr.HTML('<div class="empty">Add something to check on the left, then press '
                                   '<b>Analyze</b>. You can combine several items (e.g. a post\'s text and its '
                                   'image).</div>')
-            btn.click(detect_ui, [t_in, i_in, a_in, v_in], out)
-            clear.click(lambda: (None, None, None, None, '<div class="empty">Cleared.</div>'), None,
-                        [t_in, i_in, a_in, v_in, out])
+                    rep = gr.File(label="Download the authenticity report (HTML)", interactive=False)
+            btn.click(forensic_ui, [t_in, i_in, a_in, v_in, tr_in], [out, rep])
+            clear.click(lambda: (None, None, None, None, None, None, '<div class="empty">Cleared.</div>', None), None,
+                        [t_in, i_in, i_prev, a_in, v_in, tr_in, out, rep])
         with gr.Tab("📊 Results dashboard"):
             gr.Markdown("Every experiment of the study: test-set metrics, ROC curves, calibration, robustness to "
                         "compression/noise, generalisation to unseen data, and the conformal guarantee.")

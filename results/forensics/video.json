@@ -1,0 +1,96 @@
+{
+  "lip_sync_threshold": 0.08999206433188565,
+  "wer_threshold": 0.7374999999999999,
+  "calibrated_on": "s1",
+  "per_speaker": {
+    "s1": {
+      "n_videos": 30,
+      "real": {
+        "mean_score": 0.19233769971902878,
+        "median_offset_s": 0.0,
+        "flagged": 0.1
+      },
+      "audio 200 ms late": {
+        "mean_score": 0.05635030648431854,
+        "median_offset_s": -0.2,
+        "flagged": 0.7666666666666667,
+        "auc_vs_real": 0.95
+      },
+      "audio 400 ms late": {
+        "mean_score": 0.039308759429128856,
+        "median_offset_s": -0.4,
+        "flagged": 0.8666666666666667,
+        "auc_vs_real": 0.9744444444444444
+      },
+      "audio from another recording": {
+        "mean_score": 0.035582580766477516,
+        "median_offset_s": 0.26,
+        "flagged": 0.8666666666666667,
+        "auc_vs_real": 0.9677777777777777
+      },
+      "transcript_check": {
+        "correct transcript": {
+          "median_wer": 0.3102766798418972,
+          "flagged": 0.06666666666666667
+        },
+        "one word changed per sentence": {
+          "median_wer": 0.9727272727272727,
+          "flagged": 0.8333333333333334,
+          "auc_vs_correct": 0.9638888888888889
+        },
+        "transcript of another video": {
+          "median_wer": 1.25,
+          "flagged": 0.8,
+          "auc_vs_correct": 0.9716666666666667
+        }
+      }
+    },
+    "s4": {
+      "n_videos": 30,
+      "real": {
+        "mean_score": 0.13666042802526807,
+        "median_offset_s": 0.0,
+        "flagged": 0.23333333333333334
+      },
+      "audio 200 ms late": {
+        "mean_score": 0.03219190303903714,
+        "median_offset_s": -0.2,
+        "flagged": 0.9,
+        "auc_vs_real": 0.9544444444444444
+      },
+      "audio 400 ms late": {
+        "mean_score": 0.0337860338084254,
+        "median_offset_s": -0.4,
+        "flagged": 0.8666666666666667,
+        "auc_vs_real": 0.9455555555555555
+      },
+      "audio from another recording": {
+        "mean_score": 0.01746440063538844,
+        "median_offset_s": -0.48,
+        "flagged": 0.9666666666666667,
+        "auc_vs_real": 0.9655555555555556
+      },
+      "transcript_check": {
+        "correct transcript": {
+          "median_wer": 0.16666666666666666,
+          "flagged": 0.0
+        },
+        "one word changed per sentence": {
+          "median_wer": 0.7083333333333334,
+          "flagged": 0.4,
+          "auc_vs_correct": 0.9400000000000001
+        },
+        "transcript of another video": {
+          "median_wer": 1.2083333333333335,
+          "flagged": 0.8333333333333334,
+          "auc_vs_correct": 0.9833333333333333
+        }
+      }
+    }
+  },
+  "photo_detector_on_genuine_grid_frames": {
+    "flagged_as_ai": 1.0,
+    "n_videos": 60,
+    "frame_size": "360x288"
+  }
+}

@@ -1,9 +1,17 @@
 checkpoints/*
+!checkpoints/text_tfidf_mage.joblib
 !checkpoints/text_tfidf.joblib
-!checkpoints/image_cnn.pt
+!checkpoints/text_attrib.joblib
 !checkpoints/image_resnet18_genimage_all.pt
+!checkpoints/image_cnn.pt
+!checkpoints/image_attrib_resnet18_genimage_all.joblib
+!checkpoints/audio_w2v_chan.joblib
+!checkpoints/audio_w2v_trim_chan.joblib
 !checkpoints/audio_w2v.joblib
 !checkpoints/audio_melcnn.pt
+!checkpoints/audio_attrib_w2v_ens.joblib
+!checkpoints/face_landmarker.task
+!checkpoints/trust_*.npz
 data/
 __pycache__/
 *.pyc
@@ -15,3 +23,5 @@ results/logs/
 .DS_Store
 *.zip
 hf_space/
+paper/
+docs/

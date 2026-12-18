@@ -126,7 +126,8 @@ def test_audio_lfcc_and_melcnn_end_to_end(audio_folder):
     assert r["test"]["auc"] > 0.9 and "fake" in r["extra_splits"]
     run_module("mirage.audio_detector", "--data", audio_folder, "--format", "folder", "--model", "melcnn",
                "--seconds", "1", "--epochs", "1", "--batch-size", "8", "--workers", "0", "--trim-silence")
-    assert set(load_result("audio", "melcnn_trim")["robustness"]) == {"noise_20dB", "noise_10dB", "resample_8k"}
+    assert set(load_result("audio", "melcnn_trim")["robustness"]) == {"noise_20dB", "noise_10dB", "resample_8k",
+                                                                      "room_echo", "laptop_mic"}
 
 
 # ----------------------------------------------------------------------------- video

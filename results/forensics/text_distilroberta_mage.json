@@ -1,0 +1,204 @@
+{
+  "tag": "distilroberta_mage",
+  "attribution": {
+    "classes": [
+      "BigScience BLOOM",
+      "BigScience T0",
+      "EleutherAI GPT-J/NeoX",
+      "Google Flan-T5",
+      "Meta LLaMA",
+      "Meta OPT",
+      "OpenAI GPT",
+      "Tsinghua GLM"
+    ],
+    "accuracy": 0.6737603821338182,
+    "macro_f1": 0.4628395224466051,
+    "chance": 0.125,
+    "n_test": 28053,
+    "confusion": [
+      [
+        128,
+        0,
+        23,
+        16,
+        2,
+        680,
+        19,
+        0
+      ],
+      [
+        0,
+        294,
+        2,
+        1045,
+        67,
+        127,
+        287,
+        3
+      ],
+      [
+        5,
+        8,
+        217,
+        36,
+        4,
+        1124,
+        47,
+        1
+      ],
+      [
+        0,
+        247,
+        4,
+        3230,
+        122,
+        341,
+        713,
+        2
+      ],
+      [
+        0,
+        24,
+        3,
+        172,
+        2746,
+        227,
+        496,
+        42
+      ],
+      [
+        20,
+        51,
+        104,
+        332,
+        89,
+        6895,
+        520,
+        1
+      ],
+      [
+        1,
+        44,
+        0,
+        513,
+        299,
+        415,
+        5345,
+        1
+      ],
+      [
+        0,
+        3,
+        0,
+        82,
+        615,
+        48,
+        125,
+        46
+      ]
+    ]
+  },
+  "trust_experiment": {
+    "MAGE test (seen models)": {
+      "familiarity": {
+        "n": 600,
+        "decided_without_trust": 0.7583333333333333,
+        "error_without_trust": 0.07032967032967033,
+        "decided_with_trust": 0.74,
+        "error_with_trust": 0.06981981981981981,
+        "flagged_by_trust": 0.03833333333333333,
+        "false_accusations_without": 13,
+        "false_accusations_with": 13
+      },
+      "stability": {
+        "n": 600,
+        "decided_without_trust": 0.7583333333333333,
+        "error_without_trust": 0.07032967032967033,
+        "decided_with_trust": 0.5516666666666666,
+        "error_with_trust": 0.03323262839879154,
+        "flagged_by_trust": 0.31833333333333336,
+        "false_accusations_without": 13,
+        "false_accusations_with": 1
+      },
+      "both": {
+        "n": 600,
+        "decided_without_trust": 0.7583333333333333,
+        "error_without_trust": 0.07032967032967033,
+        "decided_with_trust": 0.5433333333333333,
+        "error_with_trust": 0.03374233128834356,
+        "flagged_by_trust": 0.32999999999999996,
+        "false_accusations_without": 13,
+        "false_accusations_with": 1
+      }
+    },
+    "unseen GPT-4 + unseen domains": {
+      "familiarity": {
+        "n": 600,
+        "decided_without_trust": 0.8383333333333334,
+        "error_without_trust": 0.1908548707753479,
+        "decided_with_trust": 0.7983333333333333,
+        "error_with_trust": 0.19624217118997914,
+        "flagged_by_trust": 0.06000000000000005,
+        "false_accusations_without": 93,
+        "false_accusations_with": 92
+      },
+      "stability": {
+        "n": 600,
+        "decided_without_trust": 0.8383333333333334,
+        "error_without_trust": 0.1908548707753479,
+        "decided_with_trust": 0.6133333333333333,
+        "error_with_trust": 0.11141304347826086,
+        "flagged_by_trust": 0.30000000000000004,
+        "false_accusations_without": 93,
+        "false_accusations_with": 38
+      },
+      "both": {
+        "n": 600,
+        "decided_without_trust": 0.8383333333333334,
+        "error_without_trust": 0.1908548707753479,
+        "decided_with_trust": 0.5933333333333334,
+        "error_with_trust": 0.11235955056179775,
+        "flagged_by_trust": 0.32833333333333337,
+        "false_accusations_without": 93,
+        "false_accusations_with": 38
+      }
+    },
+    "unseen GPT-4, paraphrased": {
+      "familiarity": {
+        "n": 600,
+        "decided_without_trust": 0.7466666666666667,
+        "error_without_trust": 0.28348214285714285,
+        "decided_with_trust": 0.6883333333333334,
+        "error_with_trust": 0.2784503631961259,
+        "flagged_by_trust": 0.11166666666666669,
+        "false_accusations_without": 93,
+        "false_accusations_with": 92
+      },
+      "stability": {
+        "n": 600,
+        "decided_without_trust": 0.7466666666666667,
+        "error_without_trust": 0.28348214285714285,
+        "decided_with_trust": 0.43333333333333335,
+        "error_with_trust": 0.25,
+        "flagged_by_trust": 0.46499999999999997,
+        "false_accusations_without": 93,
+        "false_accusations_with": 38
+      },
+      "both": {
+        "n": 600,
+        "decided_without_trust": 0.7466666666666667,
+        "error_without_trust": 0.28348214285714285,
+        "decided_with_trust": 0.40166666666666667,
+        "error_with_trust": 0.23651452282157676,
+        "flagged_by_trust": 0.51,
+        "false_accusations_without": 93,
+        "false_accusations_with": 38
+      }
+    }
+  },
+  "localisation": {
+    "mean_per_document_auc": 0.8240666666666667,
+    "pooled_sentence_auc": 0.7820206737328157,
+    "n_documents": 150
+  }
+}

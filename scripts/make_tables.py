@@ -1,4 +1,4 @@
-"""Turn results/*/*.json into LaTeX tables in paper/tables/. Missing results are shown as '--'.
+"""Turn results/*/*.json into LaTeX tables in <paper folder>/tables (default ~/Desktop/testing/paper, or set MIRAGE_PAPER_DIR)/. Missing results are shown as '--'.
 
     python scripts/make_tables.py
 """
@@ -8,7 +8,7 @@ import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = os.environ.get("MIRAGE_RESULTS", os.path.join(ROOT, "results"))
-OUT = os.path.join(ROOT, "paper", "tables")
+OUT = os.path.join(os.environ.get("MIRAGE_PAPER_DIR", os.path.expanduser("~/Desktop/testing/paper")), "tables")
 
 MODELS = {
     "text": [("tfidf", "TF-IDF + LR"), ("gltr", "GPT-2 statistics + LR"), ("roberta", "RoBERTa (fine-tuned)")],
@@ -71,11 +71,12 @@ Detector & Acc $\uparrow$ & F1 $\uparrow$ & AUC $\uparrow$ & EER $\downarrow$ & 
 def robust_table():
     conds = {"text": ["typo_5pct", "typo_10pct", "typo_20pct"],
              "image": ["jpeg_q75", "jpeg_q50", "blur_s1", "rescale_0.5"],
-             "audio": ["noise_20dB", "noise_10dB", "resample_8k"],
+             "audio": ["noise_20dB", "noise_10dB", "resample_8k", "room_echo", "laptop_mic"],
              "video": ["jpeg_q75", "jpeg_q50", "blur_s1", "rescale_0.5"]}
     variants = {"image": [("resnet18", "ResNet-18"), ("resnet18_aug", "ResNet-18 + deg.\\ aug."),
                           ("resnet18_genimage_SD15", "ResNet-18 (GenImage)")],
-                "text": [("roberta", "RoBERTa")], "audio": [("melcnn", "Mel-CNN"), ("melcnn_trim", "Mel-CNN + trim")],
+                "text": [("roberta", "RoBERTa")], "audio": [("melcnn", "Mel-CNN"), ("melcnn_trim", "Mel-CNN + trim"), ("w2v", "wav2vec 2.0"),
+                          ("w2v_chan", "wav2vec 2.0 + room/mic aug.")],
                 "video": [("temporal", "ResNet-18 + BiGRU")]}
     rows = []
     for mod in ("text", "image", "audio", "video"):
@@ -84,6 +85,8 @@ def robust_table():
             clean = f(r["test"]["auc"]) if r else "--"
             for c in conds[mod]:
                 rb = (r or {}).get("robustness", {}).get(c, {})
+                if r and not rb:
+                    continue  # condition not evaluated for this (older) run
                 rows.append(f"{mod.capitalize()} & {label} & {c.replace('_', ' ')} & {clean} & {f(rb.get('auc'))} \\\\")
         rows.append(r"\midrule")
     rows[-1] = r"\bottomrule"
