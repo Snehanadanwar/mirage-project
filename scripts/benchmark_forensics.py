@@ -15,7 +15,7 @@ import os, sys, time, json, glob, resource
 os.environ.update(MIRAGE_LITE="1", OMP_NUM_THREADS="2", MKL_NUM_THREADS="2", CUDA_VISIBLE_DEVICES="")
 case = sys.argv[1]
 if case == "all_low_ram":
-    os.environ["MIRAGE_AUDIO_LIGHT"] = "1"
+    os.environ.update(MIRAGE_AUDIO_LIGHT="1", MIRAGE_TEXT_LIGHT="1")
 sys.path.insert(0, os.getcwd())
 import torch; torch.set_num_threads(2)
 from PIL import Image

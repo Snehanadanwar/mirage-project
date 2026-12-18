@@ -1,0 +1,68 @@
+[
+  {
+    "case": "text",
+    "models": {
+      "text": "distilroberta_mage",
+      "image": "resnet18_genimage_all",
+      "audio": "w2v_ens"
+    },
+    "load_s": 4.3,
+    "analyse_s": 0.22,
+    "peak_ram_mb": 936
+  },
+  {
+    "case": "image",
+    "models": {
+      "text": "distilroberta_mage",
+      "image": "resnet18_genimage_all",
+      "audio": "w2v_ens"
+    },
+    "load_s": 3.3,
+    "analyse_s": 0.14,
+    "peak_ram_mb": 932
+  },
+  {
+    "case": "audio",
+    "models": {
+      "text": "distilroberta_mage",
+      "image": "resnet18_genimage_all",
+      "audio": "w2v_ens"
+    },
+    "load_s": 3.0,
+    "analyse_s": 0.96,
+    "peak_ram_mb": 1383
+  },
+  {
+    "case": "video",
+    "models": {
+      "text": "distilroberta_mage",
+      "image": "resnet18_genimage_all",
+      "audio": "w2v_ens"
+    },
+    "load_s": 3.9,
+    "analyse_s": 4.45,
+    "peak_ram_mb": 1945
+  },
+  {
+    "case": "video_transcript",
+    "models": {
+      "text": "distilroberta_mage",
+      "image": "resnet18_genimage_all",
+      "audio": "w2v_ens"
+    },
+    "load_s": 3.7,
+    "analyse_s": 4.77,
+    "peak_ram_mb": 2141
+  },
+  {
+    "case": "all_low_ram",
+    "models": {
+      "text": "tfidf_mage",
+      "image": "resnet18_genimage_all",
+      "audio": "melcnn"
+    },
+    "load_s": 1.8,
+    "analyse_s": 0.21,
+    "peak_ram_mb": 831
+  }
+]

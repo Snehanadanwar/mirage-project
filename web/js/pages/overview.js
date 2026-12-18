@@ -31,7 +31,7 @@ export async function render(root) {
   root.append(h("section", { class: "section" }, sectionHead("What would you like to check?", "Pick a content type to open its analysis workspace."), cards));
 
   // activity from the real, locally saved history
-  const act = h("section", { class: "section" }, sectionHead("Your activity", "Counted from the analyses saved on this computer."));
+  const act = h("section", { class: "section" }, sectionHead("Your activity", store.status?.public ? "Not recorded in the public demo." : "Counted from the analyses saved on this computer."));
   const body = h("div", {}, skeleton(4, 18));
   act.append(body);
   root.append(act);
@@ -40,6 +40,7 @@ export async function render(root) {
     if (!s.total) {
       body.append(h("div", { class: "card" }, emptyState("activity", "No analyses yet",
         s.saving ? "Your first analysis will appear here. History is stored only on this computer."
+          : store.status?.public ? "The public demo does not record analyses. Try one now."
           : "History saving is turned off in Settings, so nothing is counted here.",
         button("Run your first analysis", { variant: "primary", icon: "scan-search", onClick: () => go("text") }))));
       return;
@@ -71,7 +72,7 @@ export async function render(root) {
     ["Decide safely", "A conformal rule answers AI-generated, Genuine or Not sure, keeping false accusations near 5%."],
     ["Explain", "Trust check, likely source, where the AI-like parts are, measured reasons, and video cross-checks."],
   ];
-  root.append(h("section", { class: "section" }, sectionHead("How MIRAGE works", "Everything runs on this computer: no cloud, no upload."),
+  root.append(h("section", { class: "section" }, sectionHead("How MIRAGE works", store.status?.public ? "The same checks run on the demo server." : "Everything runs on this computer: no cloud, no upload."),
     h("div", { class: "grid g4 steps" }, steps.map(([t, d], i) => h("div", { class: "card step" },
       h("div", { class: "n" }, String(i + 1)), h("h4", {}, t), h("p", {}, d))))));
   return unsub;

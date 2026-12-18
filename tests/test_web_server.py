@@ -74,9 +74,21 @@ def test_image_and_audio_uploads(client, image_folder, audio_folder):
     assert len(r.json()["waveform"]) > 0
 
 
-def test_settings_toggle_saving(client):
+def test_settings_saving_and_public_mode(client, monkeypatch):
     assert client.put("/api/settings", headers=H, json={"save_history": False}).json()["save_history"] is False
     rec = client.post("/api/analyze", headers=H, data={"modality": "text", "text": TEXT}).json()
     assert client.get(f"/api/history/{rec['id']}").status_code == 200  # kept for this session only
     assert not os.path.exists(os.path.join(os.environ["MIRAGE_DATA_DIR"], "history", f"{rec['id']}.json"))
     client.put("/api/settings", headers=H, json={"save_history": True})
+
+    # public demo (Hugging Face Space): nothing listed or saved, settings locked
+    import mirage.service as S
+
+    monkeypatch.setattr(S, "PUBLIC", True)
+    rec = client.post("/api/analyze", headers=H, data={"modality": "text", "text": TEXT}).json()
+    assert client.get("/api/history").json()["items"] == []
+    assert client.get(f"/api/history/{rec['id']}").status_code == 200  # only via its own random id
+    assert not os.path.exists(os.path.join(os.environ["MIRAGE_DATA_DIR"], "history", f"{rec['id']}.json"))
+    assert client.put("/api/settings", headers=H, json={"save_history": True}).status_code == 403
+    assert client.delete("/api/history", headers=H).status_code == 403
+    assert client.get("/api/status").json()["data_dir"] is None

@@ -4,7 +4,7 @@ import { MODS, badge, button, clear, confirmDialog, emptyState, fmtDate, fmtTime
 
 export async function render(root) {
   root.append(h("div", { class: "page-head" }, h("h1", {}, "Analysis history"),
-    h("p", {}, "Every analysis saved on this computer. Nothing is uploaded anywhere.")));
+    h("p", {}, store.status?.public ? "Not available in the public demo." : "Every analysis saved on this computer. Nothing is uploaded anywhere.")));
   const body = h("div", {}, skeleton(6, 26));
   root.append(body);
 
@@ -15,7 +15,8 @@ export async function render(root) {
   const f = { q: "", mod: "all", when: "all", sort: "new" };
 
   clear(body);
-  if (!data.saving) body.append(h("div", { style: { marginBottom: "16px" } }, notice("info", "info", "History saving is turned off, so new analyses are not added here. ",
+  if (store.status?.public) body.append(h("div", { style: { marginBottom: "16px" } }, notice("info", "info", "This is the public online demo: results are not saved or listed here, so other visitors never see your files. Use “Download PDF” on a result to keep it.")));
+  else if (!data.saving) body.append(h("div", { style: { marginBottom: "16px" } }, notice("info", "info", "History saving is turned off, so new analyses are not added here. ",
     h("a", { href: "#/settings", style: { textDecoration: "underline" } }, "Change this in Settings"), ".")));
 
   const search = h("input", { class: "input", type: "search", placeholder: "Search by file name or text…", "aria-label": "Search history" });

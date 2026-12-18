@@ -115,7 +115,10 @@ def delete_record(rid: str):
 
 @app.delete("/api/history")
 def clear_history():
-    return {"deleted": svc.clear()}
+    try:
+        return {"deleted": svc.clear()}
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
 
 
 @app.get("/api/stats")
@@ -128,7 +131,10 @@ async def put_settings(request: Request):
     body = await request.json()
     if not isinstance(body, dict):
         raise HTTPException(status_code=400, detail="Expected an object.")
-    return svc.update_settings(body)
+    try:
+        return svc.update_settings(body)
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e))
 
 
 def _report(rid, printable=False, download=False):

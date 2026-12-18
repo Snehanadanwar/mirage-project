@@ -1,3 +1,4 @@
+import { store } from "../store.js";
 import { MODS, h, icon, sectionHead } from "../ui.js";
 
 // Numbers below are measured results of this project (see the project report, chapter 6).
@@ -14,7 +15,7 @@ export function render(root) {
 
   root.append(h("section", { class: "grid g2" },
     h("div", { class: "card pad prose" }, h("div", { class: "card-title", style: { marginBottom: "12px", color: "var(--text)" } }, icon("scan-eye", 17), "What MIRAGE is"),
-      h("p", {}, "MIRAGE is an offline tool that checks whether text, images, speech, audio or video were made by generative AI. It runs entirely on this computer, without a GPU and without sending anything to the internet."),
+      h("p", {}, "MIRAGE is an offline tool that checks whether text, images, speech, audio or video were made by generative AI. " + (store.status?.public ? "This online demo runs the same code on a small CPU server." : "It runs entirely on this computer, without a GPU and without sending anything to the internet.")),
       h("p", {}, "Instead of a single percentage, it gives a calibrated probability, a safe ", h("strong", {}, "Not sure"), " answer when the evidence is weak, and the reasons behind each verdict.")),
     h("div", { class: "card pad prose" }, h("div", { class: "card-title", style: { marginBottom: "12px", color: "var(--text)" } }, icon("shield-check", 17), "Why it matters"),
       h("p", {}, "AI tools now write essays, create photos, clone voices and swap faces. They are used for fake news, voice-cloning fraud and academic cheating."),
@@ -51,5 +52,5 @@ export function render(root) {
     h("p", {}, h("strong", {}, "Not proof. "), "A score is evidence. Brand-new AI tools can evade any detector, and genuine content is occasionally flagged. A person should make the final decision."),
     h("p", {}, h("strong", {}, "Known gaps. "), "Text from a mix of modern models is much harder than ChatGPT alone. Face-swap video detection needs the FaceForensics++ dataset (access pending). The lip-sync threshold was set on one speaker. Music and sound effects are not supported."),
     h("p", {}, h("strong", {}, "Short inputs. "), "Texts under 40 words are answered Not sure, because detectors are close to guessing on them."),
-    h("p", {}, h("strong", {}, "Privacy. "), "Everything runs on this computer. Uploaded files are deleted right after analysis; only the results are kept in History, and you can turn that off."))));
+    h("p", {}, h("strong", {}, "Privacy. "), store.status?.public ? "In this online demo, uploads are sent to the demo server, analysed, and deleted right after; results are not saved or listed. For sensitive files, run MIRAGE on your own computer." : "Everything runs on this computer. Uploaded files are deleted right after analysis; only the results are kept in History, and you can turn that off."))));
 }

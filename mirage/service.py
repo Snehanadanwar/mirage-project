@@ -28,6 +28,9 @@ DATA_DIR = os.environ.get("MIRAGE_DATA_DIR", os.path.join(os.path.expanduser("~"
 HIST_DIR = os.path.join(DATA_DIR, "history")
 SETTINGS_PATH = os.path.join(DATA_DIR, "settings.json")
 DEFAULT_SETTINGS = {"save_history": True, "stability": True}
+# Public demo (Hugging Face Space): many visitors share one server, so nothing is listed or saved to disk and
+# settings are fixed. A result can only be reopened with its random 128-bit id, which only its visitor has.
+PUBLIC = bool(os.environ.get("MIRAGE_PUBLIC") or os.environ.get("SPACE_ID"))
 ID_RE = re.compile(r"^[0-9a-f]{32}$")  # history ids are uuid4 hex: never a path component chosen by the user
 
 MODALITIES = ["text", "image", "speech", "audio", "video"]
@@ -116,7 +119,8 @@ class Service:
 
         return {"state": self.state, "error": self.error, "lite": bool(self.M and self.M.lite),
                 "available": self.available(), "models": self.models(), "settings": self.settings,
-                "min_text_words": MIN_TEXT_WORDS, "max_upload_mb": 25, "data_dir": DATA_DIR,
+                "min_text_words": MIN_TEXT_WORDS, "max_upload_mb": 25, "public": PUBLIC,
+                "data_dir": None if PUBLIC else DATA_DIR,
                 "history_count": len(self._meta_files())}
 
     # ------------------------------------------------------------------ settings
@@ -127,9 +131,13 @@ class Service:
                 s.update({k: bool(v) for k, v in json.load(f).items() if k in DEFAULT_SETTINGS})
         except (OSError, ValueError):
             pass
+        if PUBLIC:
+            s["save_history"] = False
         return s
 
     def update_settings(self, new):
+        if PUBLIC:
+            raise PermissionError("Settings are fixed in the public demo.")
         for k, v in new.items():
             if k in DEFAULT_SETTINGS:
                 self.settings[k] = bool(v)
@@ -240,7 +248,7 @@ class Service:
                 os.path.join(HIST_DIR, f"{rid}.html"))
 
     def _store(self, rec, html):
-        if self.settings["save_history"]:
+        if self.settings["save_history"] and not PUBLIC:
             full, meta, rep = self._paths(rec["id"])
             with open(full, "w", encoding="utf-8") as f:
                 json.dump(rec, f)
@@ -262,6 +270,8 @@ class Service:
             return []
 
     def history(self):
+        if PUBLIC:
+            return []
         items = []
         for f in self._meta_files():
             try:
@@ -304,6 +314,8 @@ class Service:
         return found
 
     def clear(self):
+        if PUBLIC:
+            raise PermissionError("Not available in the public demo.")
         n = len(self._meta_files())
         shutil.rmtree(HIST_DIR, ignore_errors=True)
         os.makedirs(HIST_DIR, exist_ok=True)

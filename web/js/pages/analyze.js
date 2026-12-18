@@ -69,7 +69,7 @@ export async function render(root, params) {
       h("hr", { class: "divider" }),
       h("div", { class: "label" }, "Model"), h("div", { style: { marginTop: "4px", fontSize: "13.5px" } }, model || (store.status?.state === "loading" ? "Loading…" : "–")),
       h("div", { class: "notice", style: { marginTop: "16px" } }, icon("lock", 15),
-        h("div", {}, "Analysed on this computer. Files are deleted right after analysis; only the results are kept in History.")));
+        h("div", {}, store.status?.public ? "Sent to the demo server, analysed, then deleted. Results are not saved." : "Analysed on this computer. Files are deleted right after analysis; only the results are kept in History.")));
   }
 
   // ------------------------------------------------------------------ text
@@ -243,7 +243,7 @@ export async function render(root, params) {
     tick();
     const iv = setInterval(tick, 500);
     const overlay = h("div", { class: "busy", role: "status" }, h("div", {}, h("div", { class: "ring" }),
-      h("h3", {}, "Analysing…"), h("p", {}, "Running the detector, the trust check and the forensic checks on this computer."), label));
+      h("h3", {}, "Analysing…"), h("p", {}, "Running the detector, the trust check and the forensic checks."), label));
     ws.append(overlay);
     try {
       const recd = await api.analyze(payload);
